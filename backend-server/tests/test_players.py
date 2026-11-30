@@ -25,7 +25,7 @@ class TestPlayers:
             "jersey_number": 10,
             "team_id": test_teams[0].id
         })
-        assert response.status_code == 401
+        assert response.status_code == 403  # HTTPBearer 缺失 token 返回 403
 
     def test_create_player_success(self, client: TestClient, user_token, test_teams):
         """测试成功创建球员"""
@@ -39,14 +39,14 @@ class TestPlayers:
             },
             headers={"Authorization": f"Bearer {user_token}"}
         )
-        assert response.status_code == 200
+        assert response.status_code == 201
         data = response.json()
         assert data["code"] == 200
         assert data["data"]["name"] == "梅西"
 
     def test_create_player_no_permission(self, client: TestClient, db, test_teams):
-        """测试无权限创建球员"""
-        # 创建一个没有权限的用户
+        """测试任意登录用户均可创建球员（现权限模型：登录即可，无球队归属限制）"""
+        # 创建一个普通用户
         from app.core.security import get_password_hash
         from app.models import User
         user = User(
@@ -67,7 +67,7 @@ class TestPlayers:
         })
         token = response.json()["data"]["access_token"]
 
-        # 尝试创建球员（该用户对球队没有任何权限）
+        # 创建球员（现模型允许任意登录用户）
         response = client.post(
             "/api/players",
             json={
@@ -78,10 +78,9 @@ class TestPlayers:
             },
             headers={"Authorization": f"Bearer {token}"}
         )
-        assert response.status_code == 200
+        assert response.status_code == 201
         data = response.json()
-        assert data["code"] != 200
-        assert "权限" in data["msg"]
+        assert data["code"] == 200
 
     def test_get_players_by_team(self, client: TestClient, user_token, test_teams):
         """测试获取指定球队的球员"""

@@ -1,5 +1,7 @@
 """
 权限系统测试
+注：TeamMember（OWNER/ADMIN/MEMBER）权限模型已移除，
+现模型为：登录用户即可增删改，管理员不受限，未登录返回 403。
 """
 import pytest
 from fastapi.testclient import TestClient
@@ -19,7 +21,7 @@ class TestPermissions:
             },
             headers={"Authorization": f"Bearer {admin_token}"}
         )
-        assert response.status_code == 200
+        assert response.status_code == 201
         team_id = response.json()["data"]["id"]
 
         # 删除球队
@@ -30,8 +32,8 @@ class TestPermissions:
         assert response.status_code == 204
 
     def test_owner_can_delete_team(self, client: TestClient, user_token, test_teams, test_team_members):
-        """测试OWNER可以删除球队"""
-        # user1是曼联的OWNER
+        """测试球队关联用户可以删除球队"""
+        # user1 关联曼联
         team_id = test_teams[0].id
         response = client.delete(
             f"/api/teams/{team_id}",
@@ -39,45 +41,33 @@ class TestPermissions:
         )
         assert response.status_code == 204
 
-    def test_admin_cannot_delete_team(self, client: TestClient, user_token, test_teams, test_team_members):
-        """测试ADMIN不能删除球队"""
-        # user1是曼城的ADMIN，不能删除
+    def test_other_user_can_delete_team(self, client: TestClient, user_token, test_teams, test_team_members):
+        """测试非关联登录用户也可以删除球队（现模型无归属限制）"""
+        # user1 删除曼城（非其关联球队）
         team_id = test_teams[1].id
         response = client.delete(
             f"/api/teams/{team_id}",
             headers={"Authorization": f"Bearer {user_token}"}
         )
-        assert response.status_code == 200
-        data = response.json()
-        assert data["code"] != 200
-        assert "权限" in data["msg"]
+        assert response.status_code == 204
 
-    def test_member_cannot_delete_team(self, client: TestClient, db, test_teams, test_team_members):
-        """测试MEMBER不能删除球队"""
-        # 获取user2的token（user2是曼城的MEMBER）
-        from app.core.security import get_password_hash
-        from app.models import User
-        user = db.query(User).filter(User.username == "user2").first()
-
+    def test_member_can_delete_team(self, client: TestClient, db, test_teams, test_team_members):
+        """测试任意登录用户可以删除球队（现模型无归属限制）"""
         response = client.post("/api/auth/login", json={
             "username": "user2",
             "password": "user123"
         })
         token = response.json()["data"]["access_token"]
 
-        # user2尝试删除曼城
         team_id = test_teams[1].id
         response = client.delete(
             f"/api/teams/{team_id}",
             headers={"Authorization": f"Bearer {token}"}
         )
-        assert response.status_code == 200
-        data = response.json()
-        assert data["code"] != 200
+        assert response.status_code == 204
 
     def test_owner_can_create_player(self, client: TestClient, user_token, test_teams, test_team_members):
-        """测试OWNER可以创建球员"""
-        # user1是曼联的OWNER
+        """测试登录用户可以创建球员"""
         response = client.post(
             "/api/players",
             json={
@@ -88,13 +78,12 @@ class TestPermissions:
             },
             headers={"Authorization": f"Bearer {user_token}"}
         )
-        assert response.status_code == 200
+        assert response.status_code == 201
         data = response.json()
         assert data["code"] == 200
 
     def test_admin_can_create_player(self, client: TestClient, user_token, test_teams, test_team_members):
-        """测试ADMIN可以创建球员"""
-        # user1是曼城的ADMIN
+        """测试登录用户可以为其他球队创建球员"""
         response = client.post(
             "/api/players",
             json={
@@ -105,23 +94,18 @@ class TestPermissions:
             },
             headers={"Authorization": f"Bearer {user_token}"}
         )
-        assert response.status_code == 200
+        assert response.status_code == 201
         data = response.json()
         assert data["code"] == 200
 
-    def test_member_cannot_create_player(self, client: TestClient, db, test_teams, test_team_members):
-        """测试MEMBER不能创建球员"""
-        # 获取user2的token（user2是曼城的MEMBER）
-        from app.models import User
-        user = db.query(User).filter(User.username == "user2").first()
-
+    def test_member_can_create_player(self, client: TestClient, db, test_teams, test_team_members):
+        """测试任意登录用户可以创建球员"""
         response = client.post("/api/auth/login", json={
             "username": "user2",
             "password": "user123"
         })
         token = response.json()["data"]["access_token"]
 
-        # user2尝试为曼城创建球员
         response = client.post(
             "/api/players",
             json={
@@ -132,7 +116,6 @@ class TestPermissions:
             },
             headers={"Authorization": f"Bearer {token}"}
         )
-        assert response.status_code == 200
+        assert response.status_code == 201
         data = response.json()
-        assert data["code"] != 200
-        assert "权限" in data["msg"]
+        assert data["code"] == 200

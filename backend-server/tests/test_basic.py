@@ -134,14 +134,12 @@ class TestBasicPermissions:
         assert response.status_code == 204
 
     def test_admin_cannot_delete_team(self, client: TestClient, user_token, test_teams, test_team_members, db):
-        """测试ADMIN不能删除球队（只有OWNER能删除）"""
-        # user1是曼城的ADMIN
+        """测试登录用户可以删除球队（现权限模型：登录即可，无 OWNER 限制）"""
+        # user1 删除曼城
         team_id = test_teams[1].id
         response = client.delete(
             f"/api/teams/{team_id}",
             headers={"Authorization": f"Bearer {user_token}"}
         )
-        # 应该返回错误
-        assert response.status_code == 200
-        data = response.json()
-        assert data["code"] != 200
+        # 删除成功返回204
+        assert response.status_code == 204
