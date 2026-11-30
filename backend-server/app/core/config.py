@@ -39,6 +39,18 @@ class Settings(BaseSettings):
     AI_BASE_URL: str = Field(default="https://open.bigmodel.cn/api/paas/v4", description="AI API base URL")
     AI_MODEL: str = Field(default="glm-4", description="AI model name")
 
+    # 单机部署配置
+    FRONTEND_DIST: str = Field(
+        default="../frontend-pc/dist",
+        description="前端构建产物目录（存在时由后端托管 SPA）；相对 backend-server 工作目录"
+    )
+    BACKUP_TOKEN: str = Field(
+        default="",
+        description="备份端点 X-Local-Token 鉴权值；为空则备份端点拒绝调用"
+    )
+    BACKUP_DIR: str = Field(default="./data/backups", description="SQLite 备份输出目录")
+    BACKUP_KEEP: int = Field(default=30, description="保留备份份数")
+
     model_config = SettingsConfigDict(
         env_file=_get_env_file(),
         env_file_encoding="utf-8",

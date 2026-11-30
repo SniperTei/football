@@ -1,4 +1,6 @@
 #!/bin/bash
+# 【已废弃】PG/Docker 时代备份脚本，单人工具化改造后不再使用
+# 现行备份方案：计划任务每日调用 POST /api/system/backup（X-Local-Token 鉴权），见 docs/部署_单机Windows.md
 # 每周定时执行：pg_dump 备份 + Excel 报表导出
 # Crontab: 0 2 * * 4 /opt/services/football/scripts/backup_db.sh >> /opt/backups/football_platform/backup.log 2>&1
 
