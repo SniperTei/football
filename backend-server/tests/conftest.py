@@ -16,9 +16,7 @@ from sqlalchemy.pool import StaticPool
 from app.core.database import Base, get_db
 from main import app
 from app.core.security import get_password_hash
-from app.models import User, Team, TeamMember, Player
-from app.models.player import Player as PlayerModel
-from app.models.team_member import PermissionLevel
+from app.models import User, Team, Player
 
 # 使用内存数据库进行测试
 SQLALCHEMY_DATABASE_URL = "sqlite:///:memory:"
@@ -39,7 +37,6 @@ def db():
     # 导入所有模型以确保表被创建
     from app.models.user import User as UserModel
     from app.models.team import Team as TeamModel
-    from app.models.team_member import TeamMember as TeamMemberModel
     from app.models.player import Player as PlayerModel
 
     # 创建所有表
@@ -120,29 +117,12 @@ def test_teams(db):
 
 @pytest.fixture
 def test_team_members(db, test_users, test_teams):
-    """创建测试球队成员"""
-    # 为 user1 设置球队（曼联）
+    """为测试用户设置所属球队（TeamMember 模型已移除，权限现基于 user.my_team_id）"""
+    # user1 的球队是曼联，user2 的球队是曼城
     test_users[1].my_team_id = test_teams[0].id
-
-    # user2 的球队是曼城
     test_users[2].my_team_id = test_teams[1].id
-
-    team_members = [
-        TeamMember(
-            user_id=test_users[1].id,
-            team_id=test_teams[0].id,
-            permission=PermissionLevel.OWNER
-        ),
-        TeamMember(
-            user_id=test_users[2].id,
-            team_id=test_teams[1].id,
-            permission=PermissionLevel.OWNER
-        ),
-    ]
-    for member in team_members:
-        db.add(member)
     db.commit()
-    return team_members
+    return [test_users[1], test_users[2]]
 
 
 @pytest.fixture
