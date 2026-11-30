@@ -270,8 +270,9 @@ class MatchService:
 
         for match in completed_matches:
             is_home = match.home_team_id == team_id
-            team_score = match.home_score if is_home else match.away_score
-            opponent_score = match.away_score if is_home else match.home_score
+            # 比分可能为 NULL（API 允许不传比分创建比赛），按 0 计
+            team_score = (match.home_score if is_home else match.away_score) or 0
+            opponent_score = (match.away_score if is_home else match.home_score) or 0
 
             # 进球失球
             goals_for += team_score
@@ -350,8 +351,9 @@ class MatchService:
 
         for match in matches[:10]:
             is_home = match.home_team_id == team_id
-            team_score = match.home_score if is_home else match.away_score
-            opponent_score = match.away_score if is_home else match.home_score
+            # 比分可能为 NULL（API 允许不传比分创建比赛），按 0 计
+            team_score = (match.home_score if is_home else match.away_score) or 0
+            opponent_score = (match.away_score if is_home else match.home_score) or 0
 
             team_goals_for += team_score
             team_goals_against += opponent_score
