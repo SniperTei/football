@@ -49,9 +49,17 @@ logs/
 *.db
 *.sqlite
 *.sqlite3
+backend-server/data/
 
 # Virtual Environment
 venv/
 env/
 ENV/
 .venv/
+
+# 本地文档与图片（不提交）
+LOGO.md
+imgs/
+
+# Claude
+.claude/
