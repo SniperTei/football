@@ -38,7 +38,11 @@ async def register(user_data: UserCreate, db: Session = Depends(get_db)):
     """用户注册（简单版本，不选择球队）"""
     try:
         service = AuthService(db)
-        user = service.register(user_data)
+        user = service.register(
+            username=user_data.username,
+            email=user_data.email,
+            password=user_data.password
+        )
         return ResponseHelper.success(
             data={
                 "id": user.id,

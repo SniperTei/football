@@ -55,6 +55,7 @@ class TeamService:
             current_user.my_team_id = team.id
 
         self.db.commit()
+        self.db.refresh(team)  # commit 后属性过期，refresh 确保响应序列化完整
 
         return team
 

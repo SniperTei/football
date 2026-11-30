@@ -37,8 +37,10 @@ class MatchService:
         if not home_team:
             raise ValidationException("您的球队不存在")
 
-        # 验证比赛日期不能是未来
-        if match_data.match_date > datetime.now():
+        # 验证比赛日期不能是未来（入参可能带时区，now 需对齐 tzinfo）
+        md = match_data.match_date
+        now = datetime.now(md.tzinfo) if md.tzinfo else datetime.now()
+        if md > now:
             raise ValidationException("比赛日期不能是未来时间")
 
         # 处理客队（对手球队）
@@ -141,9 +143,11 @@ class MatchService:
         # 验证更新内容
         update_dict = match_data.model_dump(exclude_unset=True)
 
-        # 如果更新了比赛日期，验证不能是未来
+        # 如果更新了比赛日期，验证不能是未来（入参可能带时区，now 需对齐 tzinfo）
         if 'match_date' in update_dict:
-            if update_dict['match_date'] > datetime.now():
+            md = update_dict['match_date']
+            now = datetime.now(md.tzinfo) if md.tzinfo else datetime.now()
+            if md > now:
                 raise ValidationException("比赛日期不能是未来时间")
 
         # 如果更新比分，自动将状态改为已完成
