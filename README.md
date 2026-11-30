@@ -1,5 +1,8 @@
 # 足球球队数据管理平台
 
+> **定位（2026-11 起）**：作者单人使用的球队数据工具。数据库为 SQLite 单文件，前后端可由同一 uvicorn 进程托管，无需 Docker / nginx / PostgreSQL。详见 [docs/部署_单机Windows.md](docs/部署_单机Windows.md)。
+> AI 对话模块（自然语言录入比赛/查库）为规划中能力，暂未启用。
+
 一个完整的足球球队数据管理系统，采用前后端分离架构，支持球队、球员、比赛信息的管理和多维度数据统计分析。
 
 ## 📋 目录
@@ -54,7 +57,7 @@
 | **Python** | 3.10+ | 主要编程语言 |
 | **FastAPI** | 0.115.0 | 现代化、高性能的 Web 框架，支持异步 |
 | **SQLAlchemy** | 2.0.36 | Python SQL 工具包和 ORM 框架 |
-| **PostgreSQL** | 12+ | 关系型数据库，通过 psycopg3 驱动 |
+| **SQLite** | 3 内置 | 关系型数据库（WAL 模式，单文件，免安装；PG 已退役，迁移脚本见 `scripts/migrate_pg_to_sqlite.py`） |
 | **Pydantic** | 2.11.2+ | 数据验证和序列化，使用 Python 类型注解 |
 | **JWT** | python-jose | 基于 JSON Web Token 的用户认证 |
 | **Alembic** | 1.14.0 | 数据库迁移工具 |
@@ -120,7 +123,7 @@
            └──────┬─────┘
                   │
          ┌────────▼─────────┐
-         │   PostgreSQL     │
+         │     SQLite      │
          │    Database      │
          └──────────────────┘
 ```
@@ -235,7 +238,7 @@ Service 层处理业务逻辑
     ↓
 Repository 层数据库操作
     ↓
-PostgreSQL 执行 SQL
+SQLite 执行 SQL
     ↓
 返回数据逐层向上
     ↓
@@ -362,10 +365,10 @@ Vue 组件更新视图
 
 ### 基础信息
 
-- **Base URL**: `http://localhost:8000/api`
+- **Base URL**: `http://localhost:8021/api`
 - **认证方式**: Bearer Token (JWT)
 - **响应格式**: JSON
-- **API 文档**: `http://localhost:8000/docs` (Swagger UI)
+- **API 文档**: `http://localhost:8021/docs` (Swagger UI)
 
 ### 统一响应格式
 
@@ -449,7 +452,7 @@ Vue 组件更新视图
 
 #### 登录
 ```bash
-curl -X POST "http://localhost:8000/api/auth/login" \
+curl -X POST "http://localhost:8021/api/auth/login" \
   -H "Content-Type: application/json" \
   -d '{
     "username": "admin",
@@ -459,13 +462,13 @@ curl -X POST "http://localhost:8000/api/auth/login" \
 
 #### 获取射手榜（带筛选）
 ```bash
-curl -X GET "http://localhost:8000/api/stats/top_scorers?team_id=1&year=2024" \
+curl -X GET "http://localhost:8021/api/stats/goals?team_id=1&year=2024" \
   -H "Authorization: Bearer YOUR_TOKEN"
 ```
 
 #### 创建球队
 ```bash
-curl -X POST "http://localhost:8000/api/teams/" \
+curl -X POST "http://localhost:8021/api/teams" \
   -H "Authorization: Bearer YOUR_TOKEN" \
   -H "Content-Type: application/json" \
   -d '{
@@ -582,8 +585,7 @@ CREATE TABLE match_players (
 ### 环境要求
 
 - **Python**: 3.10+
-- **Node.js**: 18+
-- **PostgreSQL**: 12+
+- **Node.js**: 18+（仅开发前端时需要）
 - **Git**: 最新版本
 
 ### 1. 克隆项目
@@ -593,24 +595,7 @@ git clone <repository-url>
 cd football_platform
 ```
 
-### 2. 数据库设置
-
-```bash
-# 连接到 PostgreSQL
-psql -U postgres
-
-# 创建数据库
-CREATE DATABASE football_platform;
-
-# 创建用户（可选）
-CREATE USER football_user WITH PASSWORD 'your_password';
-GRANT ALL PRIVILEGES ON DATABASE football_platform TO football_user;
-
-# 退出
-\q
-```
-
-### 3. 后端设置
+### 2. 后端设置
 
 ```bash
 # 进入后端目录
@@ -626,21 +611,21 @@ source venv/bin/activate  # Windows: venv\Scripts\activate
 pip install -r requirements.txt
 
 # 复制环境变量配置文件
-cp .env.example .env
+cp .env.example .env.dev
 
-# 编辑 .env 文件，配置数据库连接
-# DATABASE_URL=postgresql://username:password@localhost:5432/football_platform
+# 编辑 .env.dev，数据库使用 SQLite（默认配置即可运行）
+# DATABASE_URL=sqlite:///./data/football.db
 
-# 初始化数据库（创建表并插入示例数据）
-python init_db.py
-
-# 启动后端服务
-uvicorn main:app --reload --port 8000
+# 创建数据目录（mkdir data），然后启动后端
+# 首次启动自动建表 + 种子数据，无需手动初始化
+uvicorn main:app --reload --port 8021
 ```
 
-后端将在 `http://localhost:8000` 启动
+后端将在 `http://localhost:8021` 启动
 
-API 文档：`http://localhost:8000/docs`
+API 文档：`http://localhost:8021/docs`
+
+如需从旧 PG 库导入数据：`python scripts/migrate_pg_to_sqlite.py --pg-url <旧库连接串>`
 
 ### 4. 前端设置
 
@@ -657,7 +642,7 @@ bun install
 cp .env.example .env
 
 # 编辑 .env 文件，配置 API 地址
-# VITE_API_BASE_URL=http://localhost:8000/api
+# VITE_API_BASE_URL=http://localhost:8021/api
 
 # 启动开发服务器
 npm run dev
@@ -755,31 +740,34 @@ pytest --cov=app tests/
 
 ## 配置说明
 
-### 后端配置 (.env)
+### 后端配置 (.env.dev)
 
 ```bash
 # 应用配置
 APP_NAME="Football Platform"
-APP_VERSION="1.0.0"
+ENV=dev
 DEBUG=True
 
-# 数据库配置
-DATABASE_URL=postgresql://username:password@localhost:5432/football_platform
+# 数据库配置（SQLite，相对 backend-server 工作目录，data/ 目录需存在）
+DATABASE_URL=sqlite:///./data/football.db
 
 # JWT 配置
 SECRET_KEY=your-secret-key-here
 ALGORITHM=HS256
-ACCESS_TOKEN_EXPIRE_MINUTES=30
+ACCESS_TOKEN_EXPIRE_MINUTES=1440
 
-# CORS 配置
-CORS_ORIGINS=["http://localhost:5173","http://localhost:3000"]
+# 单机部署配置
+FRONTEND_DIST=../frontend-pc/dist
+BACKUP_TOKEN=随机字符串（为空则备份端点禁用）
+BACKUP_DIR=./data/backups
+BACKUP_KEEP=30
 ```
 
 ### 前端配置 (.env)
 
 ```bash
 # API 地址
-VITE_API_BASE_URL=http://localhost:8000/api
+VITE_API_BASE_URL=http://localhost:8021/api
 
 # 应用标题
 VITE_APP_TITLE=足球数据管理平台
@@ -1133,7 +1121,11 @@ python import_2025_data.py
 
 ## 部署指南
 
-### Docker 部署
+> **现行部署方式：单机 SQLite**（uvicorn 托管前后端，免 Docker/PostgreSQL），完整步骤见 [docs/部署_单机Windows.md](docs/部署_单机Windows.md)。
+> 以下 Docker/PostgreSQL 方案为**历史存档**，已退役不再维护（Docker 相关代码保留未删）。
+
+<details>
+<summary>历史存档：Docker + PostgreSQL 部署（已退役）</summary>
 
 #### docker-compose.yml
 
@@ -1178,39 +1170,20 @@ volumes:
 #### 部署步骤
 
 ```bash
-# 构建并启动所有服务
-docker-compose up -d
-
-# 查看日志
-docker-compose logs -f
-
-# 停止服务
-docker-compose down
+docker-compose up -d      # 构建并启动
+docker-compose logs -f    # 查看日志
+docker-compose down       # 停止
 ```
 
-### 生产环境配置
+</details>
 
-1. **设置环境变量**
-   - `DEBUG=False`
-   - 配置生产数据库连接
-   - 设置强密码和 SECRET_KEY
+### 单机部署要点
 
-2. **数据库优化**
-   - 配置连接池
-   - 添加数据库索引
-   - 定期备份
-
-3. **前端优化**
-   - 构建生产版本：`npm run build`
-   - 配置 CDN
-   - 启用 Gzip 压缩
-
-4. **安全配置**
-   - 启用 HTTPS
-   - 配置 CORS 白名单
-   - 设置速率限制
-
----
+1. **配置**：`.env.dev` 使用 `DATABASE_URL=sqlite:///./data/football.db`，设置 `BACKUP_TOKEN`
+2. **托管**：`npm run build` 后 uvicorn 自动托管 `frontend-pc/dist`，浏览器直连 8021
+3. **服务化（Windows）**：NSSM 注册，崩溃自动重启
+4. **备份**：计划任务每日调用 `POST /api/system/backup`（`X-Local-Token` 鉴权），保留最近 30 份
+5. **数据搬迁**：拷贝 `backend-server/data/` 目录即可
 
 ## 项目特色
 
@@ -1219,7 +1192,7 @@ docker-compose down
 1. **现代化技术栈**
    - Vue 3 Composition API + TypeScript
    - FastAPI 异步高性能框架
-   - PostgreSQL 关系型数据库
+   - SQLite 关系型数据库（单文件，免安装）
 
 2. **完整的架构设计**
    - 前后端分离
@@ -1264,10 +1237,7 @@ docker-compose down
 
 ### Q: 如何重置数据库？
 
-```bash
-cd backend-server
-python init_db.py
-```
+删除 `backend-server/data/football.db`（及 `-wal`/`-shm` 文件）后重启服务，自动重建空库 + 种子数据。
 
 ### Q: 如何修改 API 地址？
 
@@ -1282,7 +1252,7 @@ VITE_API_BASE_URL=http://your-api-url/api
 
 ### Q: 如何部署到生产环境？
 
-参考 [部署指南](#部署指南) 章节，建议使用 Docker 进行容器化部署。
+参考 [部署指南](#部署指南) 章节与 [docs/部署_单机Windows.md](docs/部署_单机Windows.md)。
 
 ---
 
