@@ -4,12 +4,16 @@
 import asyncio
 import os
 import sys
+import tempfile
 from pathlib import Path
 
-# 必须在 import src 之前设置（api_client/record 在模块级读环境变量）
+# 必须在 import src 之前设置（api_client/record/audit 在模块级读环境变量）
 os.environ.setdefault("FOOTBALL_API_BASE", "http://api.test/api")
 os.environ.setdefault("FOOTBALL_API_TOKEN", "unit-test-token")
 os.environ.setdefault("MY_TEAM_NAME", "测试我方队")
+os.environ.setdefault(
+    "AUDIT_LOG_DIR", os.path.join(tempfile.gettempdir(), "football_mcp_test_logs")
+)
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 

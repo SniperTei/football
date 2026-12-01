@@ -1,0 +1,65 @@
+# football-mcp
+
+football_platform 的 MCP server：把球队数据能力暴露给 AI agent（Hermes / OpenClaw / Claude Code 等）。
+
+数据路径只走主服务 REST API（http://127.0.0.1:8021/api）+ 长效 JWT，不直连数据库。
+部署见 `docs/MCP部署_Windows.md`（仓库根 docs/ 目录）。
+
+## 快速开始
+
+```bash
+uv sync
+cp .env.example .env   # 填入 FOOTBALL_API_TOKEN（用 backend-server/scripts/mint_long_lived_token.py 签发）
+uv run python -m src.server        # streamable HTTP，http://127.0.0.1:8022/mcp
+uv run python -m src.server --stdio  # stdio 模式
+```
+
+## 工具清单
+
+### 查询（只读）
+
+| 工具 | 参数 | 说明 |
+|---|---|---|
+| `list_teams` | `keyword?` | 列出球队（`[id] 名称`），id 是其他工具的参数锚点 |
+| `search_players` | `team_id?`, `keyword?` | 查球员，至少提供其一 |
+| `recent_matches` | `team_id`, `limit?=10` | 某队最近比赛（含比分/日期） |
+| `top_scorers` | `team_id?`, `year?` | 射手榜（前 15） |
+| `top_assists` | `team_id?`, `year?` | 助攻榜（前 15） |
+| `team_stats` | `team_id` | 总场次/胜平负/进失球/近期战绩 |
+| `head_to_head` | `team_id`, `opponent_name` | 与指定对手的历史交锋（名字精确匹配优先，包含匹配兜底，多命中会列出候选） |
+
+### 录入（两步制，防误写）
+
+| 工具 | 参数 | 说明 |
+|---|---|---|
+| `preview_match` | `date`(YYYY-MM-DD), `opponent_name`, `score_for`, `score_against`, `players?[{name, goals?, assists?}]` | 生成预览 + `pending_id`（10 分钟有效）；球员/对手名有歧义时不生成，列出候选让用户澄清 |
+| `confirm_match` | `pending_id` | 确认落库；对手不存在时由后端按名自动创建 |
+
+录入约定：agent 必须先把预览展示给用户确认，用户同意后才调 `confirm_match`。
+
+## 审计日志
+
+每次工具调用写入 `logs/audit.log`（目录可用 `AUDIT_LOG_DIR` 改）：
+
+```
+2026-12-01 21:00:00,123 | preview_match | args={"date": "2026-02-15", ...} | 340ms | ok
+```
+
+## 配置项（.env）
+
+| 变量 | 默认 | 说明 |
+|---|---|---|
+| `FOOTBALL_API_BASE` | `http://127.0.0.1:8021/api` | 主服务地址 |
+| `FOOTBALL_API_TOKEN` | 无 | 长效 JWT，须用绑定了主队的用户签发 |
+| `MY_TEAM_NAME` | `梅州客家队` | 录入时的主队名 |
+| `MCP_HOST` / `MCP_PORT` | `127.0.0.1` / `8022` | 监听地址（保持回环） |
+| `PENDING_TTL` | `600` | 预览有效期（秒） |
+| `AUDIT_LOG_DIR` | `logs` | 审计日志目录 |
+
+## 测试
+
+```bash
+uv run pytest   # respx mock 主服务，36 个用例，不依赖后端运行
+```
+
+`tests/manual_client_test.py` 是连真实 server 的手动冒烟脚本。

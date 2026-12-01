@@ -5,9 +5,12 @@ football-mcp server 入口
 """
 import argparse
 import os
+import time
 
 from dotenv import load_dotenv
 from mcp.server.fastmcp import FastMCP
+
+from . import audit
 
 load_dotenv()
 
@@ -26,6 +29,25 @@ from .tools import record
 query.register(mcp)    # 只读工具
 record.register(mcp)   # 录入工具（preview/confirm）
 
+# 审计：包一层工具调用入口，记录每次调用的参数/耗时/成败（写入 logs/audit.log）
+# 注意：FastMCP 构造时已把 self.call_tool 绑定给 lowlevel server，patch 实例方法无效；
+# 但两条调用路径（HTTP 请求 / 直接调 mcp.call_tool）都经过 _tool_manager.call_tool
+_tm_call_tool = mcp._tool_manager.call_tool
+
+
+async def _audited_call_tool(name, arguments, *call_args, **call_kwargs):
+    t0 = time.perf_counter()
+    try:
+        result = await _tm_call_tool(name, arguments, *call_args, **call_kwargs)
+        audit.log_call(name, arguments, None, int((time.perf_counter() - t0) * 1000))
+        return result
+    except Exception as e:
+        audit.log_call(name, arguments, e, int((time.perf_counter() - t0) * 1000))
+        raise
+
+
+mcp._tool_manager.call_tool = _audited_call_tool
+
 
 def main():
     parser = argparse.ArgumentParser()
@@ -33,12 +55,14 @@ def main():
     args = parser.parse_args()
 
     if args.stdio:
+        audit.log_call("__server__", {"mode": "stdio"})
         mcp.run(transport="stdio")
     else:
         host = os.getenv("MCP_HOST", "127.0.0.1")
         port = int(os.getenv("MCP_PORT", "8022"))
         mcp.settings.host = host
         mcp.settings.port = port
+        audit.log_call("__server__", {"mode": "streamable-http", "host": host, "port": port})
         mcp.run(transport="streamable-http")
 
 
