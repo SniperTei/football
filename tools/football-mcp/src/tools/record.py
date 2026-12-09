@@ -78,7 +78,9 @@ def register(mcp):
         (
             "预览录入一场比赛（不落库）。参数：date=YYYY-MM-DD，opponent_name=对手中文名，"
             "score_for=我方进球，score_against=对方进球，"
-            "players=[{name, goals, assists}] 为我方球员表现（name 用中文名）。\n"
+            "players=[{name, goals, assists}] 为我方出场球员名单（name 用中文名）——"
+            "只出勤没进球的球员也要列进去（goals/assists 省略即为 0），"
+            "未列出的球员将不会记出勤。\n"
             "返回待写数据预览和 pending_id；若球员名/对手名有问题会在 missing/ambiguous 中列出，"
             "需先向用户澄清后重新预览；确认无误且用户同意后，调用 confirm_match(pending_id) 落库。"
         )

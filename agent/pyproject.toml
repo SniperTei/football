@@ -1,0 +1,17 @@
+[project]
+name = "football-agent"
+version = "0.1.0"
+description = "football_platform 简化版 CLI agent：DeepSeek + football-mcp 工具"
+requires-python = ">=3.11"
+dependencies = [
+    "mcp>=1.2,<2",
+    "openai>=1.0",
+    "python-dotenv>=1.0",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.uv]
+package = false
