@@ -33,37 +33,43 @@ def _match_opponent(name: str) -> tuple[Optional[dict], str]:
     return hits[0], ""
 
 
-def _resolve_players(player_specs: list, my_team_id: int) -> tuple[list, list, list]:
+def _resolve_players(player_specs: list, my_team_id: int) -> tuple[list, list, list, list]:
     """
     球员名→id 解析。
-    返回 (resolved, missing, ambiguous)：
-      resolved: [{player_id, name, goals, assists}]
+    返回 (resolved, missing, ambiguous, fuzzy)：
+      resolved: [{player_id, name, goals, assists, exact}]  exact=False 表示靠包含匹配（可能是错别字）
       missing:  [名字]
       ambiguous: [{name, candidates: [id+name]}]
+      fuzzy:    [{input, matched}]  非精确匹配的输入→实际球员，供预览提示确认
     """
     data = call("GET", f"/players/team/{my_team_id}")
     players = data["list"] if isinstance(data, dict) else data
-    resolved, missing, ambiguous = [], [], []
+    resolved, missing, ambiguous, fuzzy = [], [], [], []
     for spec in player_specs:
         name = str(spec["name"]).strip()
         hits = [p for p in players if str(p["name"]).strip() == name]
+        exact = True
         if not hits:
+            exact = False
             hits = [p for p in players if name in str(p["name"])]
         if len(hits) == 1:
+            if not exact:
+                fuzzy.append({"input": name, "matched": f"[{hits[0]['id']}] {hits[0]['name']}"})
             resolved.append({
                 "player_id": hits[0]["id"],
                 "name": hits[0]["name"],
                 "goals": spec.get("goals", 0),
                 "assists": spec.get("assists", 0),
+                "exact": exact,
             })
         elif len(hits) > 1:
             ambiguous.append({
                 "name": name,
-                "candidates": [_fmt_team(p) if False else f"[{p['id']}] {p['name']}" for p in hits],
+                "candidates": [f"[{p['id']}] {p['name']}" for p in hits],
             })
         else:
             missing.append(name)
-    return resolved, missing, ambiguous
+    return resolved, missing, ambiguous, fuzzy
 
 
 def register(mcp):
@@ -81,9 +87,28 @@ def register(mcp):
             "players=[{name, goals, assists}] 为我方出场球员名单（name 用中文名）——"
             "只出勤没进球的球员也要列进去（goals/assists 省略即为 0），"
             "未列出的球员将不会记出勤。\n"
-            "返回待写数据预览和 pending_id；若球员名/对手名有问题会在 missing/ambiguous 中列出，"
-            "需先向用户澄清后重新预览；确认无误且用户同意后，调用 confirm_match(pending_id) 落库。"
+            "返回待写数据预览（含最终出勤名单及每人进球/助攻）和 pending_id；"
+            "若球员名/对手名有问题会在 missing/ambiguous/fuzzy 中列出，"
+            "需先向用户澄清后重新预览；必须把预览全文（尤其出勤名单）展示给用户并得到明确同意后，"
+            "才能调用 confirm_match(pending_id) 落库。"
         )
+        # 数据合理性校验：比分/进球/助攻必须是非负整数
+        errors = []
+        for label, v in (("score_for", score_for), ("score_against", score_against)):
+            if not isinstance(v, int) or isinstance(v, bool) or v < 0:
+                errors.append(f"比分参数 {label}={v} 不合理（须为非负整数）")
+        for spec in players or []:
+            pname = str(spec.get("name", "")).strip()
+            for k in ("goals", "assists"):
+                v = spec.get(k)
+                if v is None:
+                    continue
+                if not isinstance(v, int) or isinstance(v, bool) or v < 0:
+                    errors.append(f"球员「{pname}」的 {k}={v} 不合理（须为非负整数）")
+        if errors:
+            return "错误：比赛数据不合理，本次未生成 pending_id，请修正后重新 preview_match：\n" + "\n".join(
+                f"- {e}" for e in errors
+            )
         # 我方球队
         teams_data = call("GET", "/teams", params={"page_count": 200})
         teams = teams_data["list"] if isinstance(teams_data, dict) else teams_data
@@ -97,7 +122,7 @@ def register(mcp):
         opp_ambiguous = opponent is None and "选择" in opp_note
 
         # 球员解析
-        resolved, missing, ambiguous = _resolve_players(players or [], my_team_id)
+        resolved, missing, ambiguous, fuzzy = _resolve_players(players or [], my_team_id)
 
         goals_sum = sum(p["goals"] for p in resolved)
         payload = {
@@ -115,13 +140,22 @@ def register(mcp):
         lines.append(f"对手（客队）：{payload['opponent']}")
         lines.append(f"比分：{score_for}:{score_against}")
         if payload["players"]:
-            lines.append("球员表现：")
+            played = [p for p in payload["players"] if p["goals"] or p["assists"]]
+            attend_only = [p for p in payload["players"] if not (p["goals"] or p["assists"])]
+            lines.append(f"最终出勤名单（{len(payload['players'])} 人，以上述名单落库）：")
             for p in payload["players"]:
-                lines.append(f"  {p['name']} 进球{p['goals']} 助攻{p['assists']}")
+                mark = "" if p["exact"] else "  ← 非精确匹配，请核对是否你要的球员"
+                lines.append(f"  {p['name']} 进球{p['goals']} 助攻{p['assists']}{mark}")
+            if attend_only:
+                names = "、".join(p["name"] for p in attend_only)
+                lines.append(f"  （其中仅出勤：{names}）")
             if goals_sum != score_for:
                 lines.append(f"⚠ 球员进球合计（{goals_sum}）≠ 比分（{score_for}），其余为无人认领进球，请确认")
         if opp_note:
             lines.append(f"⚠ {opp_note}")
+        if fuzzy:
+            for f in fuzzy:
+                lines.append(f"⚠ 「{f['input']}」不是精确匹配，按包含匹配到 {f['matched']}，若为错别字请用正确姓名重新预览")
         if missing:
             lines.append(f"✘ 未找到球员：{('、'.join(missing))}，请确认姓名后重新预览")
         if ambiguous:
@@ -139,7 +173,12 @@ def register(mcp):
 
     @mcp.tool()
     def confirm_match(pending_id: str) -> str:
-        "确认落库预览过的比赛。pending_id 来自 preview_match 的返回，过期需重新预览。"
+        (
+            "确认落库预览过的比赛。pending_id 来自 preview_match 的返回，过期需重新预览。\n"
+            "调用前提：已经把 preview_match 的完整预览（日期/比分/最终出勤名单及进球助攻）展示给用户，"
+            "且用户明确表示确认。用户对任何球员名或数字有异议时，禁止调用本工具，"
+            "应修正后重新 preview_match。"
+        )
         payload = pending.take(pending_id)
         if payload is None:
             return f"pending_id「{pending_id}」不存在或已过期，请重新 preview_match"

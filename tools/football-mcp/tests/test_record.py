@@ -89,6 +89,46 @@ def test_preview_goals_mismatch_warns(call_tool):
 
 
 @respx.mock
+def test_preview_negative_score_rejected(call_tool):
+    _mock_teams_and_players()
+    out = call_tool("preview_match", {
+        "date": "2026-11-30", "opponent_name": "EDS",
+        "score_for": -2, "score_against": 1,
+        "players": [{"name": "洗衣服", "goals": 2}],
+    })
+    assert "score_for=-2 不合理" in out
+    assert "未生成 pending_id" in out
+    assert pending._pending == {}
+
+
+@respx.mock
+def test_preview_fractional_goals_rejected(call_tool):
+    _mock_teams_and_players()
+    out = call_tool("preview_match", {
+        "date": "2026-11-30", "opponent_name": "EDS",
+        "score_for": 2, "score_against": 1,
+        "players": [{"name": "洗衣服", "goals": 1.5}, {"name": "智星", "assists": -3}],
+    })
+    assert "goals=1.5 不合理" in out
+    assert "assists=-3 不合理" in out
+    assert "未生成 pending_id" in out
+    assert pending._pending == {}
+
+
+@respx.mock
+def test_preview_fuzzy_player_name_warns(call_tool):
+    # 输入「洗衣」非精确命中，包含匹配到「洗衣服」→ 预览应提示核对（疑似错别字）
+    _mock_teams_and_players()
+    out = call_tool("preview_match", {
+        "date": "2026-11-30", "opponent_name": "EDS",
+        "score_for": 2, "score_against": 1,
+        "players": [{"name": "洗衣", "goals": 2}],
+    })
+    assert "非精确匹配" in out
+    assert "洗衣" in out and "洗衣服" in out
+
+
+@respx.mock
 def test_preview_unknown_opponent_warns_auto_create(call_tool):
     _mock_teams_and_players()
     out = call_tool("preview_match", {
