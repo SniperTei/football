@@ -32,10 +32,10 @@ uv run python -m src.server --stdio  # stdio 模式
 
 | 工具 | 参数 | 说明 |
 |---|---|---|
-| `preview_match` | `date`(YYYY-MM-DD), `opponent_name`, `score_for`, `score_against`, `players?[{name, goals?, assists?}]` | 生成预览 + `pending_id`（10 分钟有效）；球员/对手名有歧义时不生成，列出候选让用户澄清 |
+| `preview_match` | `date`(YYYY-MM-DD), `opponent_name`, `score_for`, `score_against`, `players?[{name, goals?, assists?}]` | 生成预览 + `pending_id`（10 分钟有效）；预览含**最终出勤名单**（每人进球/助攻，仅出勤单独标注）。校验：比分/进球/助攻须为非负整数（非法拒绝）；球员名须在名册中（查不到拒绝）；非精确匹配（疑似错别字）标 ⚠ 放行但提示核对，落库用名册 id + 规范名 |
 | `confirm_match` | `pending_id` | 确认落库；对手不存在时由后端按名自动创建 |
 
-录入约定：agent 必须先把预览展示给用户确认，用户同意后才调 `confirm_match`。
+录入约定：agent 必须先把预览全文（尤其出勤名单）展示给用户，用户对任何球员名/数字有异议时禁止 confirm，须修正后重新 preview；用户明确同意后才调 `confirm_match`。
 
 ## 审计日志
 
@@ -50,16 +50,20 @@ uv run python -m src.server --stdio  # stdio 模式
 | 变量 | 默认 | 说明 |
 |---|---|---|
 | `FOOTBALL_API_BASE` | `http://127.0.0.1:8021/api` | 主服务地址 |
-| `FOOTBALL_API_TOKEN` | 无 | 长效 JWT，须用绑定了主队的用户签发 |
+| `FOOTBALL_API_TOKEN` | 无 | 长效 JWT，须用绑定了主队的用户签发；**各环境 token 不通用** |
 | `MY_TEAM_NAME` | `梅州客家队` | 录入时的主队名 |
 | `MCP_HOST` / `MCP_PORT` | `127.0.0.1` / `8022` | 监听地址（保持回环） |
 | `PENDING_TTL` | `600` | 预览有效期（秒） |
 | `AUDIT_LOG_DIR` | `logs` | 审计日志目录 |
 
+### dev / 生产环境切换
+
+仓库（本地）备有两份模板：`.env.dev`（指 dev :8021）和 `.env.prod`（指本地 Docker 生产 :8031），切换 = 复制为 `.env` 后重启 MCP。详见 [docs/本地Docker生产环境.md](../../docs/本地Docker生产环境.md)。
+
 ## 测试
 
 ```bash
-uv run pytest   # respx mock 主服务，36 个用例，不依赖后端运行
+uv run pytest --ignore=tests/manual_client_test.py   # respx mock 主服务，39 个用例，不依赖后端运行
 ```
 
 `tests/manual_client_test.py` 是连真实 server 的手动冒烟脚本。

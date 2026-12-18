@@ -1,7 +1,7 @@
 # 足球球队数据管理平台
 
-> **定位（2026-11 起）**：作者单人使用的球队数据工具。数据库为 SQLite 单文件，前后端可由同一 uvicorn 进程托管，无需 Docker / nginx / PostgreSQL。详见 [docs/部署_单机Windows.md](docs/部署_单机Windows.md)。
-> AI 对话模块（自然语言录入比赛/查库）为规划中能力，暂未启用。
+> **定位（2026-11 起）**：作者单人使用的球队数据工具。数据库为 SQLite 单文件，dev 环境前后端由同一 uvicorn 进程托管；本地「生产」环境用 Docker 隔离（[docs/本地Docker生产环境.md](docs/本地Docker生产环境.md)）。
+> AI 对话模块已启用：Hermes / CLI agent 通过 football-mcp 自然语言查库与录入比赛（[docs/本地启动与Hermes接入.md](docs/本地启动与Hermes接入.md)），录入走 preview→人工确认→落库 两步制。
 
 一个完整的足球球队数据管理系统，采用前后端分离架构，支持球队、球员、比赛信息的管理和多维度数据统计分析。
 
