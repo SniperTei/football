@@ -116,6 +116,21 @@ def test_preview_fractional_goals_rejected(call_tool):
 
 
 @respx.mock
+def test_preview_duplicate_player_rejected(call_tool):
+    # 「洗衣」模糊匹配到「洗衣服」，而后者已在名单里 → 同一球员重复出现，应拦截
+    _mock_teams_and_players()
+    out = call_tool("preview_match", {
+        "date": "2026-11-30", "opponent_name": "EDS",
+        "score_for": 3, "score_against": 1,
+        "players": [{"name": "洗衣服", "goals": 2}, {"name": "智星", "goals": 1}, {"name": "洗衣"}],
+    })
+    assert "重复" in out
+    assert "洗衣服" in out
+    assert "未生成 pending_id" in out
+    assert pending._pending == {}
+
+
+@respx.mock
 def test_preview_fuzzy_player_name_warns(call_tool):
     # 输入「洗衣」非精确命中，包含匹配到「洗衣服」→ 预览应提示核对（疑似错别字）
     _mock_teams_and_players()

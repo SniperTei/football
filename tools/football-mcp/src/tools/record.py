@@ -33,18 +33,20 @@ def _match_opponent(name: str) -> tuple[Optional[dict], str]:
     return hits[0], ""
 
 
-def _resolve_players(player_specs: list, my_team_id: int) -> tuple[list, list, list, list]:
+def _resolve_players(player_specs: list, my_team_id: int) -> tuple[list, list, list, list, list]:
     """
     球员名→id 解析。
-    返回 (resolved, missing, ambiguous, fuzzy)：
+    返回 (resolved, missing, ambiguous, fuzzy, duplicated)：
       resolved: [{player_id, name, goals, assists, exact}]  exact=False 表示靠包含匹配（可能是错别字）
       missing:  [名字]
       ambiguous: [{name, candidates: [id+name]}]
       fuzzy:    [{input, matched}]  非精确匹配的输入→实际球员，供预览提示确认
+      duplicated: [{input, matched}]  多个输入解析到同一球员（重复出场）
     """
     data = call("GET", f"/players/team/{my_team_id}")
     players = data["list"] if isinstance(data, dict) else data
-    resolved, missing, ambiguous, fuzzy = [], [], [], []
+    resolved, missing, ambiguous, fuzzy, duplicated = [], [], [], [], []
+    seen_ids = set()
     for spec in player_specs:
         name = str(spec["name"]).strip()
         hits = [p for p in players if str(p["name"]).strip() == name]
@@ -53,6 +55,10 @@ def _resolve_players(player_specs: list, my_team_id: int) -> tuple[list, list, l
             exact = False
             hits = [p for p in players if name in str(p["name"])]
         if len(hits) == 1:
+            if hits[0]["id"] in seen_ids:
+                duplicated.append({"input": name, "matched": f"[{hits[0]['id']}] {hits[0]['name']}"})
+                continue
+            seen_ids.add(hits[0]["id"])
             if not exact:
                 fuzzy.append({"input": name, "matched": f"[{hits[0]['id']}] {hits[0]['name']}"})
             resolved.append({
@@ -69,7 +75,7 @@ def _resolve_players(player_specs: list, my_team_id: int) -> tuple[list, list, l
             })
         else:
             missing.append(name)
-    return resolved, missing, ambiguous, fuzzy
+    return resolved, missing, ambiguous, fuzzy, duplicated
 
 
 def register(mcp):
@@ -122,7 +128,7 @@ def register(mcp):
         opp_ambiguous = opponent is None and "选择" in opp_note
 
         # 球员解析
-        resolved, missing, ambiguous, fuzzy = _resolve_players(players or [], my_team_id)
+        resolved, missing, ambiguous, fuzzy, duplicated = _resolve_players(players or [], my_team_id)
 
         goals_sum = sum(p["goals"] for p in resolved)
         payload = {
@@ -158,11 +164,14 @@ def register(mcp):
                 lines.append(f"⚠ 「{f['input']}」不是精确匹配，按包含匹配到 {f['matched']}，若为错别字请用正确姓名重新预览")
         if missing:
             lines.append(f"✘ 未找到球员：{('、'.join(missing))}，请确认姓名后重新预览")
+        if duplicated:
+            for d in duplicated:
+                lines.append(f"✘ 「{d['input']}」与已列球员重复（都解析到 {d['matched']}），同一球员只列一次，请修正后重新预览")
         if ambiguous:
             for a in ambiguous:
                 lines.append(f"✘ 「{a['name']}」匹配到多个：{', '.join(a['candidates'])}，请让用户选择后重新预览")
 
-        if missing or ambiguous or opp_ambiguous:
+        if missing or ambiguous or opp_ambiguous or duplicated:
             lines.append("存在未解决问题，本次未生成 pending_id，澄清后请重新调用 preview_match")
             return "\n".join(lines)
 
