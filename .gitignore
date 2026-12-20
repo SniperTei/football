@@ -63,3 +63,5 @@ imgs/
 
 # Claude
 .claude/
+backups/
+agent/.env
