@@ -1,5 +1,5 @@
 from fastapi import APIRouter
-from app.api.routes import auth, teams, players, matches, match_players, stats, wc, system
+from app.api.routes import auth, teams, players, matches, match_players, match_notices, stats, wc, system
 
 api_router = APIRouter()
 
@@ -17,6 +17,9 @@ api_router.include_router(matches.router, prefix="/matches", tags=["比赛"])
 
 # 比赛球员统计路由（需要登录）
 api_router.include_router(match_players.router, prefix="/match-players", tags=["比赛球员统计"])
+
+# 比赛预告/报名路由
+api_router.include_router(match_notices.router, prefix="/notices", tags=["比赛预告报名"])
 
 # 统计数据路由（公开）
 api_router.include_router(stats.router, prefix="/stats", tags=["统计"])

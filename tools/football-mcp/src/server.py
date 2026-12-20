@@ -19,15 +19,19 @@ mcp = FastMCP(
     instructions=(
         "足球球队数据工具：查询球队/球员/比赛/榜单/统计，以及两步制录入比赛"
         "（先 preview_match 预览，把结果给用户确认后，再 confirm_match 落库）。"
+        "还支持比赛报名：publish_match_notice 发预告，signup_players/cancel_signup 代报/取消，"
+        "signup_stats 看爽约率；录入比赛时可传 notice_id 按报名名单预填出勤名单。"
         "球队和球员的数字 id 可先用 list_teams / search_players 查询。"
     ),
 )
 
 from .tools import query
 from .tools import record
+from .tools import signup
 
 query.register(mcp)    # 只读工具
 record.register(mcp)   # 录入工具（preview/confirm）
+signup.register(mcp)   # 报名工具（预告/代报/取消/统计）
 
 # 审计：包一层工具调用入口，记录每次调用的参数/耗时/成败（写入 logs/audit.log）
 # 注意：FastMCP 构造时已把 self.call_tool 绑定给 lowlevel server，patch 实例方法无效；

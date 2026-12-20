@@ -20,7 +20,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import pytest  # noqa: E402
 from mcp.server.fastmcp import FastMCP  # noqa: E402
 
-from src.tools import query, record  # noqa: E402
+from src.tools import query, record, signup  # noqa: E402
 
 
 @pytest.fixture()
@@ -28,6 +28,7 @@ def mcp_server() -> FastMCP:
     m = FastMCP("test")
     query.register(m)
     record.register(m)
+    signup.register(m)
     return m
 
 

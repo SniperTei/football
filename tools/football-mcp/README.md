@@ -32,10 +32,23 @@ uv run python -m src.server --stdio  # stdio 模式
 
 | 工具 | 参数 | 说明 |
 |---|---|---|
-| `preview_match` | `date`(YYYY-MM-DD), `opponent_name`, `score_for`, `score_against`, `players?[{name, goals?, assists?}]` | 生成预览 + `pending_id`（10 分钟有效）；预览含**最终出勤名单**（每人进球/助攻，仅出勤单独标注）。校验：比分/进球/助攻须为非负整数（非法拒绝）；球员名须在名册中（查不到拒绝）；非精确匹配（疑似错别字）标 ⚠ 放行但提示核对，落库用名册 id + 规范名 |
+| `preview_match` | `date`(YYYY-MM-DD), `opponent_name`, `score_for`, `score_against`, `players?[{name, goals?, assists?}]`, `notice_id?` | 生成预览 + `pending_id`（10 分钟有效）；预览含**最终出勤名单**（每人进球/助攻，仅出勤单独标注）。校验：比分/进球/助攻须为非负整数（非法拒绝）；球员名须在名册中（查不到拒绝）；非精确匹配（疑似错别字）标 ⚠ 放行但提示核对，落库用名册 id + 规范名。传 `notice_id` 时按该预告报名名单**自动预填**出勤名单（显式 players 优先，爽约者先 cancel_signup 再 preview），confirm 后自动回填预告关联 |
 | `confirm_match` | `pending_id` | 确认落库；对手不存在时由后端按名自动创建 |
 
 录入约定：agent 必须先把预览全文（尤其出勤名单）展示给用户，用户对任何球员名/数字有异议时禁止 confirm，须修正后重新 preview；用户明确同意后才调 `confirm_match`。
+
+### 报名（预告 + 管理员代报 + 爽约统计）
+
+| 工具 | 参数 | 说明 |
+|---|---|---|
+| `publish_match_notice` | `date`(YYYY-MM-DD), `opponent_name`, `deadline?`(YYYY-MM-DD), `venue?`, `notes?` | 发布报名预告（不建比赛），返回预告 id |
+| `signup_players` | `names[]`, `notice_id?` | 按姓名批量报名（管理员代报）。notice_id 省略时：恰 1 条 open 预告自动用；多条列出让用户选；0 条提示先发预告。**整批拒绝**：名单有任一找不到/歧义姓名则全部不写入 |
+| `cancel_signup` | `name`, `notice_id?` | 取消报名（「XX 不去了」）；取消是状态翻转，历史保留，之后可重报 |
+| `list_signups` | `notice_id?` | 查看预告的已报名/已取消名单 |
+| `close_notice` | `notice_id` | 关闭预告（停止报名） |
+| `signup_stats` | 无 | 爽约率统计表：每人的报名/出场/爽约次数、爽约率、报名率（爽约率降序）。爽约 = 报名了但没出场，以已关联比赛的出勤记录为准 |
+
+报名约定：预告录入比赛时（preview_match 传 notice_id）才会产生爽约统计；未关联比赛的预告永远 open，记得在录入时带上 notice_id。设计详见 [docs/比赛报名功能设计.md](../../docs/比赛报名功能设计.md)。
 
 ## 审计日志
 
@@ -63,7 +76,7 @@ uv run python -m src.server --stdio  # stdio 模式
 ## 测试
 
 ```bash
-uv run pytest --ignore=tests/manual_client_test.py   # respx mock 主服务，39 个用例，不依赖后端运行
+uv run pytest --ignore=tests/manual_client_test.py   # respx mock 主服务，61 个用例，不依赖后端运行
 ```
 
 `tests/manual_client_test.py` 是连真实 server 的手动冒烟脚本。

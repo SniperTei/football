@@ -265,3 +265,168 @@ def test_pending_take_consumes():
     pid = pending.put({"x": 1})
     assert pending.take(pid) == {"x": 1}
     assert pending.take(pid) is None
+
+
+# ---------- 报名预告预填（notice_id） ----------
+
+NOTICE_10 = {
+    "id": 10, "team_id": 1, "match_date": "2026-11-30T00:00:00",
+    "opponent_name": "EDS", "status": "open", "match_id": None,
+    "signups": [
+        {"player_id": 22, "player_name": "洗衣服", "status": "signed_up"},
+        {"player_id": 23, "player_name": "智星", "status": "signed_up"},
+    ],
+}
+
+
+def _mock_notice(notice=NOTICE_10):
+    respx.get(f"{BASE}/notices/10").respond(
+        200, json={"code": 200, "msg": "ok", "data": notice}
+    )
+
+
+@respx.mock
+def test_preview_notice_prefill_fills_attendance(call_tool):
+    _mock_teams_and_players()
+    _mock_notice()
+    # 显式只带洗衣服（1 球），预告里还有智星 → 智星被预填（0 进球）
+    out = call_tool("preview_match", {
+        "date": "2026-11-30", "opponent_name": "EDS",
+        "score_for": 2, "score_against": 1,
+        "players": [{"name": "洗衣服", "goals": 2}],
+        "notice_id": 10,
+    })
+    assert "报名预填来源：预告 #10" in out
+    assert "预填 1 人" in out
+    assert "智星 进球0 助攻0（报名预填）" in out
+    assert "洗衣服 进球2" in out
+    assert "pending_id：" in out
+    payload = next(iter(pending._pending.values()))["payload"]
+    assert payload["notice_id"] == 10
+    ids = {p["player_id"] for p in payload["players"]}
+    assert ids == {22, 23}
+
+
+@respx.mock
+def test_preview_notice_prefill_explicit_wins_no_duplicate(call_tool):
+    _mock_teams_and_players()
+    _mock_notice()
+    # 洗衣服/智星 都显式列出且都报名过 → 不重复，显式数据优先
+    out = call_tool("preview_match", {
+        "date": "2026-11-30", "opponent_name": "EDS",
+        "score_for": 2, "score_against": 1,
+        "players": [{"name": "洗衣服", "goals": 1}, {"name": "智星", "goals": 1}],
+        "notice_id": 10,
+    })
+    assert "预填 0 人" in out
+    assert "洗衣服 进球1" in out
+    payload = next(iter(pending._pending.values()))["payload"]
+    assert len(payload["players"]) == 2
+
+
+@respx.mock
+def test_preview_notice_fetch_failure_degrades(call_tool):
+    _mock_teams_and_players()
+    respx.get(f"{BASE}/notices/10").respond(
+        200, json={"code": 404, "msg": "比赛预告 ID 10 不存在", "data": None}
+    )
+    out = call_tool("preview_match", {
+        "date": "2026-11-30", "opponent_name": "EDS",
+        "score_for": 1, "score_against": 0,
+        "players": [{"name": "洗衣服", "goals": 1}],
+        "notice_id": 10,
+    })
+    assert "⚠ 获取预告 #10 失败" in out
+    assert "按显式名单继续" in out
+    assert "pending_id：" in out  # 非阻断，仍可落库
+
+
+@respx.mock
+def test_preview_notice_empty_signups_degrades(call_tool):
+    _mock_teams_and_players()
+    _mock_notice({**NOTICE_10, "signups": []})
+    out = call_tool("preview_match", {
+        "date": "2026-11-30", "opponent_name": "EDS",
+        "score_for": 1, "score_against": 0,
+        "players": [{"name": "洗衣服", "goals": 1}],
+        "notice_id": 10,
+    })
+    assert "没有已报名球员" in out
+    assert "pending_id：" in out
+
+
+@respx.mock
+def test_confirm_links_notice_best_effort_success(call_tool):
+    _mock_teams_and_players()
+    _mock_notice()
+    call_tool("preview_match", {
+        "date": "2026-11-30", "opponent_name": "EDS",
+        "score_for": 2, "score_against": 1,
+        "players": [{"name": "洗衣服", "goals": 2}],
+        "notice_id": 10,
+    })
+    pid = next(iter(pending._pending))
+    respx.post(f"{BASE}/matches").respond(
+        200, json={"code": 200, "msg": "ok", "data": {
+            "id": 200, "match_date": "2026-11-30T00:00:00",
+            "home_team_name": "测试我方队", "home_score": 2,
+            "away_score": 1, "away_team_name": "EDS",
+        }}
+    )
+    link_route = respx.post(f"{BASE}/notices/10/link").respond(
+        200, json={"code": 200, "msg": "ok", "data": {**NOTICE_10, "match_id": 200}}
+    )
+    out = call_tool("confirm_match", {"pending_id": pid})
+    assert "已录入比赛 #200" in out
+    assert "已关联报名预告 #10" in out
+    assert link_route.call_count == 1
+
+
+@respx.mock
+def test_confirm_link_failure_does_not_lose_match(call_tool):
+    _mock_teams_and_players()
+    _mock_notice()
+    call_tool("preview_match", {
+        "date": "2026-11-30", "opponent_name": "EDS",
+        "score_for": 1, "score_against": 0,
+        "players": [{"name": "洗衣服", "goals": 1}],
+        "notice_id": 10,
+    })
+    pid = next(iter(pending._pending))
+    respx.post(f"{BASE}/matches").respond(
+        200, json={"code": 200, "msg": "ok", "data": {
+            "id": 201, "match_date": "2026-11-30T00:00:00",
+            "home_team_name": "测试我方队", "home_score": 1,
+            "away_score": 0, "away_team_name": "EDS",
+        }}
+    )
+    respx.post(f"{BASE}/notices/10/link").respond(
+        200, json={"code": 400, "msg": "预告已关联比赛 #99，不能改关联", "data": None}
+    )
+    out = call_tool("confirm_match", {"pending_id": pid})
+    assert "已录入比赛 #201" in out  # 比赛已落库
+    assert "⚠ 关联报名预告 #10 失败" in out
+
+
+@respx.mock
+def test_confirm_without_notice_no_link_request(call_tool):
+    _mock_teams_and_players()
+    call_tool("preview_match", {
+        "date": "2026-11-30", "opponent_name": "EDS",
+        "score_for": 1, "score_against": 0,
+        "players": [{"name": "洗衣服", "goals": 1}],
+    })
+    pid = next(iter(pending._pending))
+    respx.post(f"{BASE}/matches").respond(
+        200, json={"code": 200, "msg": "ok", "data": {
+            "id": 202, "match_date": "2026-11-30T00:00:00",
+            "home_team_name": "测试我方队", "home_score": 1,
+            "away_score": 0, "away_team_name": "EDS",
+        }}
+    )
+    link_route = respx.post(f"{BASE}/notices/10/link").respond(
+        200, json={"code": 200, "msg": "ok", "data": {}}
+    )
+    out = call_tool("confirm_match", {"pending_id": pid})
+    assert "已录入比赛 #202" in out
+    assert link_route.call_count == 0  # 无 notice_id 不发关联请求

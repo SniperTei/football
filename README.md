@@ -1,7 +1,7 @@
 # 足球球队数据管理平台
 
 > **定位（2026-11 起）**：作者单人使用的球队数据工具。数据库为 SQLite 单文件，dev 环境前后端由同一 uvicorn 进程托管；本地「生产」环境用 Docker 隔离（[docs/本地Docker生产环境.md](docs/本地Docker生产环境.md)）。
-> AI 对话模块已启用：Hermes / CLI agent 通过 football-mcp 自然语言查库与录入比赛（[docs/本地启动与Hermes接入.md](docs/本地启动与Hermes接入.md)），录入走 preview→人工确认→落库 两步制。
+> AI 对话模块已启用：Hermes / CLI agent 通过 football-mcp 自然语言查库与录入比赛（[docs/本地启动与Hermes接入.md](docs/本地启动与Hermes接入.md)），录入走 preview→人工确认→落库 两步制；比赛报名（预告/代报/爽约统计）见 [docs/比赛报名功能设计.md](docs/比赛报名功能设计.md)。
 
 一个完整的足球球队数据管理系统，采用前后端分离架构，支持球队、球员、比赛信息的管理和多维度数据统计分析。
 
@@ -437,6 +437,19 @@ Vue 组件更新视图
 | POST | `/match_players/` | 创建比赛统计 | 需登录 |
 | PUT | `/match_players/{id}` | 更新比赛统计 | 需登录 |
 | DELETE | `/match_players/{id}` | 删除比赛统计 | 需登录 |
+
+#### 比赛预告/报名接口 `/api/notices`（2026-12 新增，见 [docs/比赛报名功能设计.md](docs/比赛报名功能设计.md)）
+
+| 方法 | 路径 | 说明 | 权限 |
+|------|------|------|------|
+| POST | `/notices` | 发布比赛预告 | 需登录 |
+| GET | `/notices/team/{team_id}` | 球队预告列表 | 公开 |
+| GET | `/notices/reliability/{team_id}` | 报名可靠性统计（爽约率/报名率） | 公开 |
+| GET | `/notices/{notice_id}` | 预告详情（含报名名单） | 公开 |
+| POST | `/notices/{id}/signups` | 按姓名批量报名（整批拒绝） | 需登录 |
+| POST / DELETE | `/notices/{id}/signups/{player_id}` | 补报 / 取消报名 | 需登录 |
+| POST | `/notices/{id}/close` | 关闭预告 | 需登录 |
+| POST | `/notices/{id}/link` | 预告关联已录入比赛（幂等） | 需登录 |
 
 #### 统计接口 `/api/stats`
 
@@ -1023,6 +1036,7 @@ app.include_router(teams.router, prefix="/api/teams", tags=["球队"])
 app.include_router(players.router, prefix="/api/players", tags=["球员"])
 app.include_router(matches.router, prefix="/api/matches", tags=["比赛"])
 app.include_router(match_players.router, prefix="/api/match_players", tags=["比赛统计"])
+app.include_router(match_notices.router, prefix="/api/notices", tags=["比赛预告报名"])
 app.include_router(stats.router, prefix="/api/stats", tags=["统计"])
 ```
 
