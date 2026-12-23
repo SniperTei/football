@@ -1,0 +1,48 @@
+# 云服务器 dev 环境（Docker + SQLite），与 prd 同机隔离
+#
+# 用法（服务器上，项目根目录）：
+#   启动：docker compose -f docker-compose.server-dev.yml --env-file .env.server-dev up -d --build
+#   停止：docker compose -f docker-compose.server-dev.yml --env-file .env.server-dev down
+#
+# 端口：后端 8021，前端 8022（prd 是 8031/8032，互不冲突）
+# 数据：SQLite，落在宿主机 ./backend-server/data_dev/football.db（独立于 prd 的 data/）
+#
+# 隔离要点：
+# - dev/prd 各自独立的 SECRET_KEY（token 不通用）
+# - 各自独立的数据库目录（data_dev/ vs data/）
+# - 容器名前缀 football_dev_（与 football_server_ 区分）
+
+services:
+  backend:
+    build:
+      context: ./backend-server
+      dockerfile: Dockerfile
+    container_name: football_dev_backend
+    env_file: .env.server-dev
+    environment:
+      ENV: dev
+      TZ: Asia/Shanghai
+      DATABASE_URL: sqlite:////app/data/football.db
+      BACKUP_DIR: /app/data/backups
+    ports:
+      - "${BACKEND_PORT:-8021}:8000"
+    volumes:
+      - ./backend-server/data_dev:/app/data
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
+  frontend:
+    build:
+      context: ./frontend-pc
+      dockerfile: Dockerfile
+    container_name: football_dev_frontend
+    ports:
+      - "${FRONTEND_PORT:-8022}:80"
+    depends_on:
+      - backend
+    restart: unless-stopped

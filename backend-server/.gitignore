@@ -26,6 +26,7 @@ ENV/
 # 数据库
 *.db
 *.sqlite3
+data_dev/
 
 # 日志
 logs/
