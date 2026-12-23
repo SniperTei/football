@@ -1,0 +1,49 @@
+# 云服务器生产部署（Docker + SQLite）
+#
+# 用法（服务器上，项目根目录）：
+#   启动：docker compose -f docker-compose.server.yml --env-file .env.server up -d --build
+#   停止：docker compose -f docker-compose.server.yml --env-file .env.server down
+#   状态：docker compose -f docker-compose.server.yml --env-file .env.server ps
+#
+# 老版本 docker-compose v1 不支持 --env-file 时：
+#   export $(grep -v '^#' .env.server | xargs) && docker-compose -p football_server -f docker-compose.server.yml up -d --build
+#
+# 端口：后端 8031，前端 8032（与旧服务器保持一致，可通过 .env.server 覆盖）
+# 数据：SQLite，落在宿主机 ./backend-server/data/football.db（bind mount，直接拷贝目录即备份）
+
+services:
+  backend:
+    build:
+      context: ./backend-server
+      dockerfile: Dockerfile
+    container_name: football_server_backend
+    env_file: .env.server
+    environment:
+      ENV: prod
+      TZ: Asia/Shanghai
+      # 容器内固定 SQLite，数据落在挂载目录
+      DATABASE_URL: sqlite:////app/data/football.db
+      # 备份输出目录（挂载在数据目录下，宿主机直接可见）
+      BACKUP_DIR: /app/data/backups
+    ports:
+      - "${BACKEND_PORT:-8031}:8000"
+    volumes:
+      - ./backend-server/data:/app/data
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
+  frontend:
+    build:
+      context: ./frontend-pc
+      dockerfile: Dockerfile
+    container_name: football_server_frontend
+    ports:
+      - "${FRONTEND_PORT:-8032}:80"
+    depends_on:
+      - backend
+    restart: unless-stopped

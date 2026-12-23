@@ -4,12 +4,19 @@
 - 源端 PG 只读，绝不修改
 - 目标 SQLite 先 drop_all 再 create_all，保证干净起点
 - 表顺序：teams → users → players → matches → match_players
-          → wc_teams → wc_matches → wc_predictions（父表先行，保 id 不变）
+          → wc_teams → wc_matches → wc_predictions → match_notices → match_signups
+          （父表先行，保 id 不变）
 - 完成后输出各表行数对照
 
 用法（backend-server 目录下）：
     conda run -n ai_learn --no-capture-output python scripts/migrate_pg_to_sqlite.py
-    可选参数 --pg-url（默认读本机开发库）
+    可选参数 --pg-url（默认读本机开发库）、--sqlite-url（默认写 ./data/football.db）
+
+云服务器数据迁移示例（本机经 SSH 隧道连旧服务器 PG，生产库宿主端口 5443）：
+    ssh -L 15443:localhost:5443 root@旧服务器IP   # 保持会话开着
+    python scripts/migrate_pg_to_sqlite.py \
+        --pg-url "postgresql+psycopg://postgres:密码@localhost:15443/football_platform" \
+        --sqlite-url "sqlite:///./data_server/football.db"
 """
 import argparse
 import sys
@@ -24,6 +31,7 @@ from app.core.database import Base
 from app.models import (
     Team, User, Player, Match, MatchPlayer,
     WCTeam, WCMatch, WCPrediction,
+    MatchNotice, MatchSignup,
 )
 
 DEFAULT_PG_URL = "postgresql+psycopg://zhengnan@localhost:5432/football_platform_dev"
@@ -39,6 +47,8 @@ TABLES = [
     (WCTeam, "wc_teams"),
     (WCMatch, "wc_matches"),
     (WCPrediction, "wc_predictions"),
+    (MatchNotice, "match_notices"),
+    (MatchSignup, "match_signups"),
 ]
 
 
@@ -49,10 +59,13 @@ def get_count(session, model):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--pg-url", default=DEFAULT_PG_URL)
+    parser.add_argument("--sqlite-url", default=SQLITE_URL)
     args = parser.parse_args()
 
+    if args.sqlite_url.startswith("sqlite:///./"):
+        Path(args.sqlite_url[len("sqlite:///"):]).parent.mkdir(parents=True, exist_ok=True)
     pg_engine = create_engine(args.pg_url)
-    sqlite_engine = create_engine(SQLITE_URL)
+    sqlite_engine = create_engine(args.sqlite_url)
 
     pg_session = sessionmaker(bind=pg_engine)()
     sqlite_session = sessionmaker(bind=sqlite_engine)()

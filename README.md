@@ -1,6 +1,6 @@
 # 足球球队数据管理平台
 
-> **定位（2026-11 起）**：作者单人使用的球队数据工具。数据库为 SQLite 单文件，dev 环境前后端由同一 uvicorn 进程托管；生产部署在云服务器（115.191.30.167）。
+> **定位（2026-11 起）**：作者单人使用的球队数据工具。数据库为 SQLite 单文件，dev 环境前后端由同一 uvicorn 进程托管；生产部署在新云服务器（Docker + SQLite，见 [docs/部署_云服务器.md](docs/部署_云服务器.md)）。
 > AI 对话模块已启用：Hermes / CLI agent 通过 football-mcp 自然语言查库与录入比赛（[docs/本地启动与Hermes接入.md](docs/本地启动与Hermes接入.md)），录入走 preview→人工确认→落库 两步制；比赛报名（预告/代报/爽约统计）见 [docs/比赛报名功能设计.md](docs/比赛报名功能设计.md)。
 
 一个完整的足球球队数据管理系统，采用前后端分离架构，支持球队、球员、比赛信息的管理和多维度数据统计分析。
@@ -1135,8 +1135,8 @@ python import_2025_data.py
 
 ## 部署指南
 
-> **现行部署方式：单机 SQLite**（uvicorn 托管前后端，免 Docker/PostgreSQL），生产环境在云服务器上。
-> 以下 Docker/PostgreSQL 方案为**历史存档**，已退役不再维护（Docker 相关代码保留未删）。
+> **现行部署方式：云服务器 Docker + SQLite**（backend + frontend nginx 双容器，SQLite 落宿主机文件），完整步骤与数据迁移见 [docs/部署_云服务器.md](docs/部署_云服务器.md)。
+> 以下 Docker/PostgreSQL 方案为**历史存档**，已退役不再维护。
 
 <details>
 <summary>历史存档：Docker + PostgreSQL 部署（已退役）</summary>
@@ -1191,11 +1191,11 @@ docker-compose down       # 停止
 
 </details>
 
-### 单机部署要点
+### 开发环境要点（本机 dev）
 
-1. **配置**：`.env.dev` 使用 `DATABASE_URL=sqlite:///./data/football.db`，设置 `BACKUP_TOKEN`
-2. **托管**：`npm run build` 后 uvicorn 自动托管 `frontend-pc/dist`，浏览器直连后端端口
-3. **备份**：计划任务每日调用 `POST /api/system/backup`（`X-Local-Token` 鉴权），保留最近 30 份（见 `scripts/backup_db.sh`）
+1. **启停**：`bash scripts/dev.sh start/stop`（后端+前端 8021、MCP 8022）
+2. **配置**：`.env.dev` 使用 `DATABASE_URL=sqlite:///./data/football.db`
+3. **托管**：`npm run build` 后 uvicorn 自动托管 `frontend-pc/dist`，浏览器直连 8021
 4. **数据搬迁**：拷贝 `backend-server/data/` 目录即可
 
 ## 项目特色
@@ -1265,7 +1265,7 @@ VITE_API_BASE_URL=http://your-api-url/api
 
 ### Q: 如何部署到生产环境？
 
-参考 [部署指南](#部署指南) 章节（单机 SQLite + uvicorn）。
+参考 [docs/部署_云服务器.md](docs/部署_云服务器.md)（Docker + SQLite）。
 
 ---
 
