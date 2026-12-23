@@ -38,5 +38,4 @@ echo
 echo "==> 本地备份目录现状："
 ls -lht "$LOCAL_DIR" | head -8
 echo
-echo "完成。恢复方法见 docs/MCP部署_Windows.md 同级的部署文档，或："
-echo "  gunzip -c <dump>.sql.gz | psql 临时库名   # 恢复 PG dump 到本机 PostgreSQL"
+echo "完成。恢复方法：gunzip -c <dump>.sql.gz | psql 临时库名（PG dump 恢复到本机 PostgreSQL）"

@@ -15,7 +15,6 @@ ENV/
 .env.*.local
 .env.dev
 .env.test
-.env.prod
 !.env.example
 
 # IDE
@@ -39,6 +38,3 @@ alembic/versions/*.py
 # 测试
 .pytest_cache/
 test_result.md
-
-# 本地 Docker 生产环境数据
-data_prod/

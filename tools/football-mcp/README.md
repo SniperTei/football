@@ -3,7 +3,7 @@
 football_platform 的 MCP server：把球队数据能力暴露给 AI agent（Hermes / OpenClaw / Claude Code 等）。
 
 数据路径只走主服务 REST API（http://127.0.0.1:8021/api）+ 长效 JWT，不直连数据库。
-部署见 `docs/MCP部署_Windows.md`（仓库根 docs/ 目录）。
+部署见 `docs/本地启动与Hermes接入.md`（仓库根 docs/ 目录）。
 
 ## 快速开始
 
@@ -63,15 +63,11 @@ uv run python -m src.server --stdio  # stdio 模式
 | 变量 | 默认 | 说明 |
 |---|---|---|
 | `FOOTBALL_API_BASE` | `http://127.0.0.1:8021/api` | 主服务地址 |
-| `FOOTBALL_API_TOKEN` | 无 | 长效 JWT，须用绑定了主队的用户签发；**各环境 token 不通用** |
+| `FOOTBALL_API_TOKEN` | 无 | 长效 JWT，须用绑定了主队的用户签发（签发脚本 `backend-server/scripts/mint_long_lived_token.py`） |
 | `MY_TEAM_NAME` | `梅州客家队` | 录入时的主队名 |
 | `MCP_HOST` / `MCP_PORT` | `127.0.0.1` / `8022` | 监听地址（保持回环） |
 | `PENDING_TTL` | `600` | 预览有效期（秒） |
 | `AUDIT_LOG_DIR` | `logs` | 审计日志目录 |
-
-### dev / 生产环境切换
-
-仓库（本地）备有两份模板：`.env.dev`（指 dev :8021）和 `.env.prod`（指本地 Docker 生产 :8031），切换 = 复制为 `.env` 后重启 MCP。详见 [docs/本地Docker生产环境.md](../../docs/本地Docker生产环境.md)。
 
 ## 测试
 

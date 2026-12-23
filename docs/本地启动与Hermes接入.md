@@ -1,7 +1,6 @@
 # 本地服务启停 + Hermes 接入速查
 
 > 备忘用，免得每次问。端口：后端+前端 8021，MCP server 8022。
-> 另有本地 Docker 生产环境（后端 :8031 / 前端 :8032），MCP 切环境方法见 [本地Docker生产环境.md](本地Docker生产环境.md)。
 
 ## 1. 服务启停（scripts/dev.sh）
 

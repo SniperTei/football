@@ -19,7 +19,7 @@
 
 ### 环境配置文件
 - ✅ `.env.example` - 安全，可提交到版本控制
-- ❌ `.env.dev`, `.env.test`, `.env.prod` - **禁止提交**
+- ❌ `.env.dev`, `.env.test` - **禁止提交**
 - 这些文件已添加到 `.gitignore`，请确保不要意外提交
 
 ### 生产环境检查清单
@@ -93,8 +93,7 @@ backend-server/
 ├── requirements.txt      # 依赖包
 ├── .env.example          # 环境变量示例
 ├── .env.dev             # 开发环境配置
-├── .env.test            # 测试环境配置
-└── .env.prod            # 生产环境配置
+└── .env.test            # 测试环境配置
 ```
 
 ## 快速开始
@@ -118,9 +117,6 @@ cp .env.example .env.dev
 
 # 测试环境
 cp .env.example .env.test
-
-# 生产环境
-cp .env.example .env.prod
 ```
 
 编辑 `.env.dev`（或其他环境的配置文件）：
