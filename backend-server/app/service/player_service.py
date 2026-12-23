@@ -10,6 +10,7 @@ from app.repository.player import PlayerRepository
 from app.repository.team import TeamRepository
 from app.repository.match_player import MatchPlayerRepository
 from app.service.exceptions import NotFoundException, DuplicateException, ValidationException
+from app.core.permissions import ensure_team_write
 
 
 class PlayerService:
@@ -48,9 +49,8 @@ class PlayerService:
         if not team:
             raise NotFoundException("球队", player_data.team_id)
 
-        # 每个用户只能操作自己球队（admin 兜底不受限）
-        if not current_user.is_admin and player_data.team_id != current_user.my_team_id:
-            raise ValidationException("您没有权限为其他球队创建球员")
+        # 每个用户只能操作自己球队，且须为球队负责人（admin 兜底不受限）
+        ensure_team_write(current_user, player_data.team_id)
 
         # 检查球衣号码是否已被使用
         if player_data.jersey_number:
@@ -68,9 +68,8 @@ class PlayerService:
         # 检查球员是否存在
         player = self.get_player_by_id(player_id)
 
-        # 每个用户只能操作自己球队（admin 兜底不受限）
-        if not current_user.is_admin and player.team_id != current_user.my_team_id:
-            raise ValidationException("您没有权限操作其他球队的球员")
+        # 每个用户只能操作自己球队，且须为球队负责人（admin 兜底不受限）
+        ensure_team_write(current_user, player.team_id)
 
         # 如果要更新球衣号码，检查是否重复
         if player_data.jersey_number and player_data.jersey_number != player.jersey_number:
@@ -90,9 +89,8 @@ class PlayerService:
         # 检查球员是否存在
         player = self.get_player_by_id(player_id)
 
-        # 每个用户只能操作自己球队（admin 兜底不受限）
-        if not current_user.is_admin and player.team_id != current_user.my_team_id:
-            raise ValidationException("您没有权限操作其他球队的球员")
+        # 每个用户只能操作自己球队，且须为球队负责人（admin 兜底不受限）
+        ensure_team_write(current_user, player.team_id)
 
         self.player_repo.delete(player_id)
 

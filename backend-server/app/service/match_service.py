@@ -13,6 +13,7 @@ from app.repository.team import TeamRepository
 from app.repository.match_player import MatchPlayerRepository
 from app.repository.player import PlayerRepository
 from app.service.exceptions import NotFoundException, ValidationException
+from app.core.permissions import ensure_team_write
 
 
 class MatchService:
@@ -31,6 +32,9 @@ class MatchService:
         home_team_id = current_user.my_team_id
         if not home_team_id:
             raise ValidationException("您还没有球队，请先创建球队")
+
+        # 仅球队负责人可录入比赛（admin 兜底不受限）
+        ensure_team_write(current_user, home_team_id)
 
         # 验证主队是否存在
         home_team = self.team_repo.get_by_id(home_team_id)
@@ -136,9 +140,8 @@ class MatchService:
         """更新比赛信息"""
         match = self.get_match_by_id(match_id)
 
-        # 权限检查：管理员或球队拥有者才能修改
-        if not current_user.is_admin and current_user.my_team_id != match.home_team_id:
-            raise ValidationException("您没有权限修改这场比赛")
+        # 权限检查：管理员或球队负责人才能修改
+        ensure_team_write(current_user, match.home_team_id)
 
         # 验证更新内容
         update_dict = match_data.model_dump(exclude_unset=True)
@@ -160,9 +163,8 @@ class MatchService:
         """删除比赛"""
         match = self.get_match_by_id(match_id)
 
-        # 权限检查：管理员或球队拥有者才能删除
-        if not current_user.is_admin and current_user.my_team_id != match.home_team_id:
-            raise ValidationException("您没有权限删除这场比赛")
+        # 权限检查：管理员或球队负责人才能删除
+        ensure_team_write(current_user, match.home_team_id)
 
         self.match_repo.delete(match_id)
 

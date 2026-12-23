@@ -100,7 +100,7 @@ class TestPermissions:
         assert data["code"] == 200
 
     def test_member_can_create_player(self, client: TestClient, db, test_teams, test_team_members):
-        """测试任意登录用户可以创建球员"""
+        """测试球队负责人可以为自己球队创建球员"""
         response = client.post("/api/auth/login", json={
             "username": "user2",
             "password": "user123"
@@ -120,3 +120,104 @@ class TestPermissions:
         assert response.status_code == 201
         data = response.json()
         assert data["code"] == 200
+
+
+class TestTeamRole:
+    """队内角色测试：owner 可写，member 只能查看，admin 可调整角色"""
+
+    def test_member_cannot_create_player(self, client: TestClient, member_token, test_teams):
+        """测试 member 不能创建球员"""
+        response = client.post(
+            "/api/players",
+            json={
+                "name": "测试球员",
+                "position": "前锋",
+                "jersey_number": 1,
+                "team_id": test_teams[0].id
+            },
+            headers={"Authorization": f"Bearer {member_token}"}
+        )
+        data = response.json()
+        assert data["code"] != 200
+
+    def test_member_cannot_create_match(self, client: TestClient, member_token, test_teams):
+        """测试 member 不能录入比赛"""
+        from datetime import datetime, timedelta
+        match_date = (datetime.now() - timedelta(days=1)).isoformat()
+        response = client.post(
+            "/api/matches",
+            json={
+                "match_date": match_date,
+                "away_team_name": "对手队",
+                "home_score": 1,
+                "away_score": 0
+            },
+            headers={"Authorization": f"Bearer {member_token}"}
+        )
+        data = response.json()
+        assert data["code"] != 200
+
+    def test_admin_can_promote_member_to_owner(self, client: TestClient, admin_token, member_token,
+                                               test_users, test_teams, db):
+        """测试管理员可将 member 升为 owner，升后可写"""
+        user2 = test_users[2]
+        response = client.put(
+            f"/api/users/{user2.id}",
+            json={"team_role": "owner"},
+            headers={"Authorization": f"Bearer {admin_token}"}
+        )
+        assert response.json()["code"] == 200
+        assert response.json()["data"]["team_role"] == "owner"
+
+        db.expire_all()  # 让请求侧的 session 重新读取
+
+        # 升级后可创建球员
+        response = client.post(
+            "/api/players",
+            json={
+                "name": "新球员",
+                "position": "前锋",
+                "jersey_number": 9,
+                "team_id": test_teams[0].id
+            },
+            headers={"Authorization": f"Bearer {member_token}"}
+        )
+        assert response.json()["code"] == 200
+
+    def test_admin_can_rebind_user_team(self, client: TestClient, admin_token, test_users, test_teams):
+        """测试管理员可调整用户的球队绑定"""
+        user1 = test_users[1]
+        response = client.put(
+            f"/api/users/{user1.id}",
+            json={"my_team_id": test_teams[1].id, "team_role": "member"},
+            headers={"Authorization": f"Bearer {admin_token}"}
+        )
+        assert response.json()["code"] == 200
+        assert response.json()["data"]["my_team_id"] == test_teams[1].id
+        assert response.json()["data"]["team_role"] == "member"
+
+    def test_admin_can_list_users(self, client: TestClient, admin_token, test_users):
+        """测试管理员可查看用户列表"""
+        response = client.get(
+            "/api/users",
+            headers={"Authorization": f"Bearer {admin_token}"}
+        )
+        assert response.json()["code"] == 200
+        assert response.json()["data"]["total"] >= 3
+
+    def test_non_admin_cannot_list_users(self, client: TestClient, user_token):
+        """测试普通用户不能访问用户管理"""
+        response = client.get(
+            "/api/users",
+            headers={"Authorization": f"Bearer {user_token}"}
+        )
+        assert response.status_code == 403
+
+    def test_invalid_role_rejected(self, client: TestClient, admin_token, test_users):
+        """测试非法角色被拒绝"""
+        response = client.put(
+            f"/api/users/{test_users[1].id}",
+            json={"team_role": "superuser"},
+            headers={"Authorization": f"Bearer {admin_token}"}
+        )
+        assert response.json()["code"] != 200

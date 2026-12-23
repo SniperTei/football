@@ -14,6 +14,7 @@ from app.repository.match import MatchRepository
 from app.repository.player import PlayerRepository
 from app.repository.team import TeamRepository
 from app.service.exceptions import NotFoundException, ValidationException
+from app.core.permissions import ensure_team_write
 
 
 class MatchNoticeService:
@@ -36,9 +37,8 @@ class MatchNoticeService:
         return notice
 
     def _check_owner(self, notice: MatchNotice, current_user: User):
-        """权限：只能操作自己球队的预告"""
-        if not current_user.is_admin and current_user.my_team_id != notice.team_id:
-            raise ValidationException("您没有权限操作这条预告")
+        """权限：只能操作自己球队的预告（须为球队负责人，admin 兜底）"""
+        ensure_team_write(current_user, notice.team_id)
 
     @staticmethod
     def _aligned(now: datetime, ref: datetime) -> datetime:
@@ -113,6 +113,7 @@ class MatchNoticeService:
             raise ValidationException("您还没有球队，请先创建球队")
         if not self.team_repo.get_by_id(team_id):
             raise ValidationException("您的球队不存在")
+        ensure_team_write(current_user, team_id)
 
         if data.deadline and data.deadline > data.match_date:
             raise ValidationException("报名截止时间不能晚于比赛时间")

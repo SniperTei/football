@@ -84,6 +84,7 @@ async def register_with_team(
                     "username": user.username,
                     "email": user.email,
                     "my_team_id": user.my_team_id,
+                    "team_role": user.team_role,
                     "is_admin": user.is_admin
                 },
                 "team": {
@@ -131,6 +132,7 @@ async def register_new_team(
                     "username": user.username,
                     "email": user.email,
                     "my_team_id": user.my_team_id,
+                    "team_role": user.team_role,
                     "is_admin": user.is_admin
                 },
                 "team": {
@@ -165,6 +167,7 @@ async def login(login_data: UserLogin, db: Session = Depends(get_db)):
                     "username": result["user"].username,
                     "email": result["user"].email,
                     "my_team_id": result["user"].my_team_id,
+                    "team_role": result["user"].team_role,
                     "is_admin": result["user"].is_admin
                 }
             },

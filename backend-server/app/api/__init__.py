@@ -1,10 +1,13 @@
 from fastapi import APIRouter
-from app.api.routes import auth, teams, players, matches, match_players, match_notices, stats, wc, system
+from app.api.routes import auth, teams, players, matches, match_players, match_notices, stats, wc, system, users
 
 api_router = APIRouter()
 
 # 认证路由（公开）
 api_router.include_router(auth.router, prefix="/auth", tags=["认证"])
+
+# 用户管理路由（仅管理员）
+api_router.include_router(users.router, prefix="/users", tags=["用户管理"])
 
 # 球队路由（公开查看，需要登录才能修改）
 api_router.include_router(teams.router, prefix="/teams", tags=["球队"])

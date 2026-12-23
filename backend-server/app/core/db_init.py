@@ -11,6 +11,36 @@ from app.core.database import Base
 logger = logging.getLogger(__name__)
 
 
+def _ensure_column(engine):
+    """users 表加 team_role 列（已存在则跳过）"""
+    from sqlalchemy import text
+    try:
+        with engine.connect() as conn:
+            conn.execute(text(
+                "ALTER TABLE users ADD COLUMN team_role VARCHAR(20)"
+            ))
+            conn.commit()
+            logger.info("Column users.team_role added")
+    except Exception:
+        # 列已存在
+        pass
+
+
+def _backfill_team_roles():
+    """存量用户回填：已绑定球队的置为 owner（保持历史行为），未绑定的置为 member"""
+    from sqlalchemy import text
+    from app.core.database import engine
+    with engine.connect() as conn:
+        conn.execute(text(
+            "UPDATE users SET team_role='owner' "
+            "WHERE my_team_id IS NOT NULL AND (team_role IS NULL OR team_role='')"
+        ))
+        conn.execute(text(
+            "UPDATE users SET team_role='member' WHERE team_role IS NULL OR team_role=''"
+        ))
+        conn.commit()
+
+
 def init_database():
     """
     初始化数据库：检查目标数据库是否存在，不存在则创建
@@ -93,6 +123,11 @@ def create_tables():
         Base.metadata.create_all(bind=engine)
         logger.info("Database tables created successfully")
 
+        # 轻量列迁移：create_all 不会给已有表加新列
+        _ensure_column(engine)
+
+        _backfill_team_roles()
+
         # 创建初始用户和球队
         db = SessionLocal()
         try:
@@ -135,6 +170,7 @@ def create_tables():
                     email="cangming@football.com",
                     hashed_password=get_password_hash("cangming234"),
                     my_team_id=meizhou_team.id,  # 关联梅州客家队
+                    team_role="owner",  # 球队负责人，可录入比赛数据
                     is_admin=False,
                     is_active=True
                 )

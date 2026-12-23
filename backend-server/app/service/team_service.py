@@ -8,6 +8,7 @@ from app.models.user import User
 from app.schemas.team import TeamCreate, TeamUpdate
 from app.repository.team import TeamRepository
 from app.service.exceptions import NotFoundException, DuplicateException, ValidationException
+from app.core.permissions import ensure_team_write
 
 
 class TeamService:
@@ -53,6 +54,7 @@ class TeamService:
         # 只有普通用户才设置 my_team_id，管理员不设置
         if not current_user.is_admin:
             current_user.my_team_id = team.id
+            current_user.team_role = "owner"  # 创建者即球队负责人
 
         self.db.commit()
         self.db.refresh(team)  # commit 后属性过期，refresh 确保响应序列化完整
@@ -64,9 +66,8 @@ class TeamService:
         # 检查球队是否存在
         team = self.get_team_by_id(team_id)
 
-        # 每个用户只能操作自己球队（admin 兜底不受限）
-        if not current_user.is_admin and team_id != current_user.my_team_id:
-            raise ValidationException("您没有权限操作其他球队")
+        # 每个用户只能操作自己球队，且须为球队负责人（admin 兜底不受限）
+        ensure_team_write(current_user, team_id)
 
         # 如果要更新球队名，检查是否重复
         if team_data.name and team_data.name != team.name:
@@ -82,9 +83,8 @@ class TeamService:
         # 检查球队是否存在
         team = self.get_team_by_id(team_id)
 
-        # 每个用户只能操作自己球队（admin 兜底不受限）
-        if not current_user.is_admin and team_id != current_user.my_team_id:
-            raise ValidationException("您没有权限操作其他球队")
+        # 每个用户只能操作自己球队，且须为球队负责人（admin 兜底不受限）
+        ensure_team_write(current_user, team_id)
 
         # TODO: 后续添加球员和比赛功能时，需要检查关联数据
         self.team_repo.delete(team_id)

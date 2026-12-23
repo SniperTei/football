@@ -10,8 +10,9 @@ from app.models.player import Player
 
 @pytest.fixture
 def owner_headers(client, test_users, test_teams, db):
-    """user1（曼联队主）的认证头"""
+    """user1（曼联负责人）的认证头"""
     test_users[1].my_team_id = test_teams[0].id
+    test_users[1].team_role = "owner"
     db.commit()
     resp = client.post("/api/auth/login", json={"username": "user1", "password": "user123"})
     return {"Authorization": f"Bearer {resp.json()['data']['access_token']}"}
@@ -19,8 +20,9 @@ def owner_headers(client, test_users, test_teams, db):
 
 @pytest.fixture
 def other_headers(client, test_users, test_teams, db):
-    """user2（曼城队主）的认证头"""
+    """user2（曼城负责人）的认证头"""
     test_users[2].my_team_id = test_teams[1].id
+    test_users[2].team_role = "owner"
     db.commit()
     resp = client.post("/api/auth/login", json={"username": "user2", "password": "user123"})
     return {"Authorization": f"Bearer {resp.json()['data']['access_token']}"}

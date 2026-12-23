@@ -14,6 +14,7 @@ class User(Base, TimestampMixin):
     is_active = Column(Boolean, default=True)
     is_admin = Column(Boolean, default=False)  # 超级管理员
     my_team_id = Column(Integer, ForeignKey("teams.id", ondelete="SET NULL"), nullable=True)  # 用户的球队
+    team_role = Column(String(20), default="member")  # 队内角色：owner（队长，可操作球队数据）/ member（仅可查看）
 
     # 关系
     my_team = relationship("Team", foreign_keys=[my_team_id])

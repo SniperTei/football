@@ -40,12 +40,14 @@ class AuthService:
 
         # 处理球队逻辑
         my_team_id = None
+        team_role = "member"
         if team_id:
             # 选择现有球队 - 验证球队是否存在
             from app.service.team_service import TeamService
             team_service = TeamService(self.db)
             team_service.get_team_by_id(team_id)
             my_team_id = team_id
+            team_role = "member"  # 加入现有球队 → 普通队员
         elif create_team_data:
             # 创建新球队
             from app.service.team_service import TeamService
@@ -56,6 +58,7 @@ class AuthService:
                 founded_year=create_team_data.get("founded_year")
             )
             my_team_id = team.id
+            team_role = "owner"  # 创建者即球队负责人
 
         # 创建用户
         hashed_password = get_password_hash(password)
@@ -63,7 +66,8 @@ class AuthService:
             username=username,
             email=email,
             hashed_password=hashed_password,
-            my_team_id=my_team_id
+            my_team_id=my_team_id,
+            team_role=team_role
         )
 
     def login(self, username: str, password: str):

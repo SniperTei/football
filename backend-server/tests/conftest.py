@@ -117,12 +117,27 @@ def test_teams(db):
 
 @pytest.fixture
 def test_team_members(db, test_users, test_teams):
-    """为测试用户设置所属球队（TeamMember 模型已移除，权限现基于 user.my_team_id）"""
-    # user1 的球队是曼联，user2 的球队是曼城
+    """为测试用户设置所属球队及队内角色（owner = 球队负责人，可操作球队数据）"""
+    # user1 是曼联负责人，user2 是曼城负责人
     test_users[1].my_team_id = test_teams[0].id
+    test_users[1].team_role = "owner"
     test_users[2].my_team_id = test_teams[1].id
+    test_users[2].team_role = "owner"
     db.commit()
     return [test_users[1], test_users[2]]
+
+
+@pytest.fixture
+def member_token(client, db, test_users, test_teams):
+    """普通队员 token（user2 降为曼城的 member，只能查看）"""
+    test_users[2].my_team_id = test_teams[0].id
+    test_users[2].team_role = "member"
+    db.commit()
+    response = client.post("/api/auth/login", json={
+        "username": "user2",
+        "password": "user123"
+    })
+    return response.json()["data"]["access_token"]
 
 
 @pytest.fixture

@@ -11,6 +11,7 @@ from app.repository.match import MatchRepository
 from app.repository.team import TeamRepository
 from app.repository.player import PlayerRepository
 from app.service.exceptions import NotFoundException, ValidationException
+from app.core.permissions import ensure_team_write
 
 
 class MatchPlayerService:
@@ -36,9 +37,8 @@ class MatchPlayerService:
         if not match:
             raise NotFoundException("比赛", match_id)
 
-        # 权限检查：管理员或球队拥有者才能修改球员统计
-        if not current_user.is_admin and current_user.my_team_id != match.home_team_id:
-            raise ValidationException("您没有权限修改这场比赛的球员统计")
+        # 权限检查：管理员或球队负责人才能修改球员统计
+        ensure_team_write(current_user, match.home_team_id)
 
         # 获取或创建球员统计记录
         match_player = self.match_player_repo.get_player_match_stats(match_id, player_id)

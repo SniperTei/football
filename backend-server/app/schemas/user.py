@@ -1,3 +1,4 @@
+from typing import Optional
 from pydantic import BaseModel, EmailStr, ConfigDict
 
 
@@ -19,6 +20,8 @@ class UserResponse(UserBase):
     id: int
     is_active: bool
     is_admin: bool
+    my_team_id: Optional[int] = None
+    team_role: Optional[str] = None  # owner（球队负责人）/ member
 
     model_config = ConfigDict(from_attributes=True)
 
