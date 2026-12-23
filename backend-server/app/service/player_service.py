@@ -48,6 +48,10 @@ class PlayerService:
         if not team:
             raise NotFoundException("球队", player_data.team_id)
 
+        # 每个用户只能操作自己球队（admin 兜底不受限）
+        if not current_user.is_admin and player_data.team_id != current_user.my_team_id:
+            raise ValidationException("您没有权限为其他球队创建球员")
+
         # 检查球衣号码是否已被使用
         if player_data.jersey_number:
             if self.player_repo.jersey_number_exists(
@@ -63,6 +67,10 @@ class PlayerService:
         """更新球员信息"""
         # 检查球员是否存在
         player = self.get_player_by_id(player_id)
+
+        # 每个用户只能操作自己球队（admin 兜底不受限）
+        if not current_user.is_admin and player.team_id != current_user.my_team_id:
+            raise ValidationException("您没有权限操作其他球队的球员")
 
         # 如果要更新球衣号码，检查是否重复
         if player_data.jersey_number and player_data.jersey_number != player.jersey_number:
@@ -81,6 +89,11 @@ class PlayerService:
         """删除球员"""
         # 检查球员是否存在
         player = self.get_player_by_id(player_id)
+
+        # 每个用户只能操作自己球队（admin 兜底不受限）
+        if not current_user.is_admin and player.team_id != current_user.my_team_id:
+            raise ValidationException("您没有权限操作其他球队的球员")
+
         self.player_repo.delete(player_id)
 
     def get_player_detail(self, player_id: int) -> dict:

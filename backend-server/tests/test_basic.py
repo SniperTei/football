@@ -85,7 +85,7 @@ class TestBasicPlayers:
         assert data["code"] == 200
         assert len(data["data"]["list"]) == 0
 
-    def test_create_player_with_auth(self, client: TestClient, user_token, test_teams, db):
+    def test_create_player_with_auth(self, client: TestClient, user_token, test_teams, test_team_members, db):
         """测试创建球员（需要认证）"""
         response = client.post(
             "/api/players",
@@ -134,12 +134,11 @@ class TestBasicPermissions:
         assert response.status_code == 204
 
     def test_admin_cannot_delete_team(self, client: TestClient, user_token, test_teams, test_team_members, db):
-        """测试登录用户可以删除球队（现权限模型：登录即可，无 OWNER 限制）"""
-        # user1 删除曼城
+        """测试用户不能删除其他人的球队"""
+        # user1（曼联）删除曼城
         team_id = test_teams[1].id
         response = client.delete(
             f"/api/teams/{team_id}",
             headers={"Authorization": f"Bearer {user_token}"}
         )
-        # 删除成功返回204
-        assert response.status_code == 204
+        assert response.json()["code"] != 200

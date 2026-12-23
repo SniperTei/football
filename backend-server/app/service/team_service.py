@@ -64,6 +64,10 @@ class TeamService:
         # 检查球队是否存在
         team = self.get_team_by_id(team_id)
 
+        # 每个用户只能操作自己球队（admin 兜底不受限）
+        if not current_user.is_admin and team_id != current_user.my_team_id:
+            raise ValidationException("您没有权限操作其他球队")
+
         # 如果要更新球队名，检查是否重复
         if team_data.name and team_data.name != team.name:
             if self.team_repo.name_exists(team_data.name, exclude_id=team_id):
@@ -77,6 +81,10 @@ class TeamService:
         """删除球队"""
         # 检查球队是否存在
         team = self.get_team_by_id(team_id)
+
+        # 每个用户只能操作自己球队（admin 兜底不受限）
+        if not current_user.is_admin and team_id != current_user.my_team_id:
+            raise ValidationException("您没有权限操作其他球队")
 
         # TODO: 后续添加球员和比赛功能时，需要检查关联数据
         self.team_repo.delete(team_id)

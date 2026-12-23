@@ -109,10 +109,11 @@ class TestTeams:
         assert response.status_code == 204
 
     def test_delete_team_no_permission(self, client: TestClient, user_token, test_teams, test_team_members):
-        """测试普通登录用户删除球队（现权限模型：登录即可删除，无 owner 限制）"""
-        team_id = test_teams[1].id  # 曼城
+        """测试用户不能删除其他人的球队"""
+        team_id = test_teams[1].id  # 曼城（user1 的球队是曼联）
         response = client.delete(
             f"/api/teams/{team_id}",
             headers={"Authorization": f"Bearer {user_token}"}
         )
-        assert response.status_code == 204
+        data = response.json()
+        assert data["code"] != 200

@@ -1,7 +1,7 @@
 """
 权限系统测试
-注：TeamMember（OWNER/ADMIN/MEMBER）权限模型已移除，
-现模型为：登录用户即可增删改，管理员不受限，未登录返回 403。
+注：TeamMember（OWNER/ADMIN/MEMBER）权限模型已移除。
+现模型：每个用户只能操作自己球队（user.my_team_id），admin 兜底不受限，未登录返回 403。
 """
 import pytest
 from fastapi.testclient import TestClient
@@ -41,15 +41,16 @@ class TestPermissions:
         )
         assert response.status_code == 204
 
-    def test_other_user_can_delete_team(self, client: TestClient, user_token, test_teams, test_team_members):
-        """测试非关联登录用户也可以删除球队（现模型无归属限制）"""
-        # user1 删除曼城（非其关联球队）
+    def test_other_user_cannot_delete_team(self, client: TestClient, user_token, test_teams, test_team_members):
+        """测试用户不能删除其他人的球队"""
+        # user1（曼联）删除曼城
         team_id = test_teams[1].id
         response = client.delete(
             f"/api/teams/{team_id}",
             headers={"Authorization": f"Bearer {user_token}"}
         )
-        assert response.status_code == 204
+        data = response.json()
+        assert data["code"] != 200
 
     def test_member_can_delete_team(self, client: TestClient, db, test_teams, test_team_members):
         """测试任意登录用户可以删除球队（现模型无归属限制）"""
@@ -82,8 +83,8 @@ class TestPermissions:
         data = response.json()
         assert data["code"] == 200
 
-    def test_admin_can_create_player(self, client: TestClient, user_token, test_teams, test_team_members):
-        """测试登录用户可以为其他球队创建球员"""
+    def test_admin_can_create_player_for_any_team(self, client: TestClient, admin_token, test_teams, test_team_members):
+        """测试管理员可以为任意球队创建球员"""
         response = client.post(
             "/api/players",
             json={
@@ -92,7 +93,7 @@ class TestPermissions:
                 "jersey_number": 17,
                 "team_id": test_teams[1].id
             },
-            headers={"Authorization": f"Bearer {user_token}"}
+            headers={"Authorization": f"Bearer {admin_token}"}
         )
         assert response.status_code == 201
         data = response.json()
