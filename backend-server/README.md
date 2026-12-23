@@ -237,31 +237,41 @@ uvicorn main:app --port 8000
 
 ### 用户角色
 
-系统支持三种用户角色，每种角色有不同的权限：
+权限模型两层：**跨队隔离**（每个用户绑定一支球队 `my_team_id`）+ **队内角色**（`team_role`，决定能否写数据）：
 
 1. **未登录用户**
    - 可以浏览所有公开数据（球队、球员、比赛、统计）
    - 无法进行任何修改操作
 
 2. **普通用户**
-   - 可以创建一个球队（创建后 `my_team_id` 会被设置）
-   - 只能修改自己球队的数据（球员、比赛、统计）
-   - 可以编辑比赛信息，但仅限主队是自己球队的比赛
+   - 绑定一支球队（`my_team_id`），队内角色 `team_role`：
+     - **owner（队长/负责人）**：可写本队数据——比赛录入/修改/删除、球员统计、报名预告、球员/球队管理
+     - **member（队员）**：只能查看
+   - 创建球队或「注册并创建新球队」→ 自动成为该队 owner；「注册并加入现有球队」→ member
+   - 角色由管理员调整（见下）
 
 3. **管理员**
-   - `is_admin` 字段为 `true`
-   - 可以创建多个球队（`my_team_id` 保持为 `null`）
-   - 可以管理所有球队、球员和比赛数据
-   - 拥有所有数据的修改和删除权限
+   - `is_admin` 字段为 `true`（兜底，不受队隔离/角色限制）
+   - 可操作所有球队的数据
+   - **用户管理**（仅管理员）：`GET /api/users` 查看用户列表；`PUT /api/users/{id}` 调整用户的球队绑定（`my_team_id`）和队内角色（`team_role`: owner/member）
+
+### 权限校验入口
+
+写操作统一走 `app/core/permissions.ensure_team_write(user, team_id)`：admin 直通；普通用户须 `my_team_id` 匹配且 `team_role == "owner"`，否则抛「您没有权限操作该球队的数据」。
+
+### 数据迁移
+
+`users.team_role` 列由启动时轻量迁移自动补齐（`create_all` 不给已有表加列）：存量已绑定球队的用户回填为 `owner`（保持历史行为），其余 `member`。
 
 ### API 权限
 
 - **公开访问**：所有 GET 请求都可以无需登录访问
 - **需要登录**：所有 POST/PUT/DELETE 请求都需要在请求头中携带 JWT token
-- **权限验证**：
-  - 球队操作：管理员可以操作所有球队，普通用户只能操作自己的球队
-  - 比赛操作：管理员可以操作所有比赛，普通用户只能操作主队是自己球队的比赛
-  - 球员操作：管理员可以操作所有球员，普通用户只能操作自己球队的球员
+- **写权限验证**（admin 兜底不受限）：
+  - 球队操作：owner 可改/删自己的球队
+  - 比赛操作：owner 可录入（主队自动为自己的球队）/修改/删除本队比赛
+  - 球员操作：owner 可管理本队球员（含球员统计）
+  - 报名预告：owner 可发预告/代报名/关闭/关联比赛
 
 ### 使用 JWT Token
 
@@ -277,6 +287,7 @@ Authorization: Bearer <your-token>
 - id, username, email, hashed_password
 - is_active, is_admin
 - my_team_id - 关联的球队ID（管理员为 null）
+- team_role - 队内角色：owner（球队负责人，可写本队数据）/ member（仅可查看）
 
 ### Team（球队）
 - id, name, description, logo_url

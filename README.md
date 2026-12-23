@@ -43,8 +43,9 @@
 ### 权限体系
 
 - **公开访问**：所有数据查看功能无需登录即可访问
-- **登录用户**：可以创建、编辑、删除数据
-- **管理员**：拥有完整的系统管理权限
+- **跨队隔离**：每个用户绑定一支球队（`my_team_id`），只能操作自己球队的数据
+- **队内角色**（`team_role`）：`owner`（队长/负责人）可写本队数据（比赛、球员、报名预告、球队信息）；`member` 只能查看
+- **管理员**：兜底不受限，可通过用户管理 API（`GET /api/users`、`PUT /api/users/{id}`）调整用户的球队绑定和队内角色
 
 ---
 
@@ -398,15 +399,24 @@ Vue 组件更新视图
 | POST | `/auth/login` | 用户登录 | 公开 |
 | GET | `/auth/me` | 获取当前用户信息 | 需登录 |
 
+#### 用户管理接口 `/api/users`（仅管理员）
+
+| 方法 | 路径 | 说明 | 权限 |
+|------|------|------|------|
+| GET | `/users` | 用户列表（含球队绑定/角色） | admin |
+| PUT | `/users/{id}` | 调整用户球队绑定（`my_team_id`）/队内角色（`team_role`: owner/member） | admin |
+
+> 写操作（POST/PUT/DELETE）的通用规则见 [权限体系](#权限体系)：非 admin 须为本队 **owner**。
+
 #### 球队接口 `/api/teams`
 
 | 方法 | 路径 | 说明 | 权限 |
 |------|------|------|------|
 | GET | `/teams/` | 获取球队列表 | 公开 |
 | GET | `/teams/{id}` | 获取球队详情 | 公开 |
-| POST | `/teams/` | 创建球队 | 需登录 |
-| PUT | `/teams/{id}` | 更新球队 | 需登录 |
-| DELETE | `/teams/{id}` | 删除球队 | 需登录 |
+| POST | `/teams/` | 创建球队（创建者成为该队 owner） | 需登录 |
+| PUT | `/teams/{id}` | 更新球队 | 本队 owner |
+| DELETE | `/teams/{id}` | 删除球队 | 本队 owner |
 
 #### 球员接口 `/api/players`
 
@@ -414,9 +424,9 @@ Vue 组件更新视图
 |------|------|------|------|
 | GET | `/players/` | 获取球员列表 | 公开 |
 | GET | `/players/{id}` | 获取球员详情 | 公开 |
-| POST | `/players/` | 创建球员 | 需登录 |
-| PUT | `/players/{id}` | 更新球员 | 需登录 |
-| DELETE | `/players/{id}` | 删除球员 | 需登录 |
+| POST | `/players/` | 创建球员 | 本队 owner |
+| PUT | `/players/{id}` | 更新球员 | 本队 owner |
+| DELETE | `/players/{id}` | 删除球员 | 本队 owner |
 
 #### 比赛接口 `/api/matches`
 
@@ -424,9 +434,9 @@ Vue 组件更新视图
 |------|------|------|------|
 | GET | `/matches/` | 获取比赛列表 | 公开 |
 | GET | `/matches/{id}` | 获取比赛详情 | 公开 |
-| POST | `/matches/` | 创建比赛 | 需登录 |
-| PUT | `/matches/{id}` | 更新比赛 | 需登录 |
-| DELETE | `/matches/{id}` | 删除比赛 | 需登录 |
+| POST | `/matches/` | 创建比赛（主队自动为自己的球队） | 本队 owner |
+| PUT | `/matches/{id}` | 更新比赛 | 本队 owner |
+| DELETE | `/matches/{id}` | 删除比赛 | 本队 owner |
 
 #### 比赛统计接口 `/api/match_players`
 
@@ -442,14 +452,14 @@ Vue 组件更新视图
 
 | 方法 | 路径 | 说明 | 权限 |
 |------|------|------|------|
-| POST | `/notices` | 发布比赛预告 | 需登录 |
+| POST | `/notices` | 发布比赛预告 | 本队 owner |
 | GET | `/notices/team/{team_id}` | 球队预告列表 | 公开 |
 | GET | `/notices/reliability/{team_id}` | 报名可靠性统计（爽约率/报名率） | 公开 |
 | GET | `/notices/{notice_id}` | 预告详情（含报名名单） | 公开 |
-| POST | `/notices/{id}/signups` | 按姓名批量报名（整批拒绝） | 需登录 |
-| POST / DELETE | `/notices/{id}/signups/{player_id}` | 补报 / 取消报名 | 需登录 |
-| POST | `/notices/{id}/close` | 关闭预告 | 需登录 |
-| POST | `/notices/{id}/link` | 预告关联已录入比赛（幂等） | 需登录 |
+| POST | `/notices/{id}/signups` | 按姓名批量报名（整批拒绝） | 本队 owner |
+| POST / DELETE | `/notices/{id}/signups/{player_id}` | 补报 / 取消报名 | 本队 owner |
+| POST | `/notices/{id}/close` | 关闭预告 | 本队 owner |
+| POST | `/notices/{id}/link` | 预告关联已录入比赛（幂等） | 本队 owner |
 
 #### 统计接口 `/api/stats`
 
