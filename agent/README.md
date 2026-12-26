@@ -27,8 +27,12 @@ uv run python chat.py
 
 ## 特性
 
-- 9 个 MCP 工具全部可用（7 查询 + 2 录入），工具列表启动时自动发现
-- 录入比赛遵守两步制：preview_match 预览给你确认后才会 confirm_match
+- 15 个 MCP 工具全部可用（7 查询 + 2 录入 + 6 报名），工具列表启动时自动发现
+- 录入比赛遵守两步制：preview_match 预览给你确认后才会 confirm_match；
+  存在报名预告时传 notice_id，出勤名单按报名名单自动预填
+- 报名代报流程：发预告 → 贴名单整批报名（错别字带警告核对）→ 取消/补报 → 爽约统计
+- 权限说明：MCP 使用 cangming 的 token（梅州客家队 owner），只能操作本队数据，
+  队隔离与 team_role 校验都在后端完成
 - 每次工具调用在终端打印 `⚙ 调用工具 xxx(...)`，过程透明
 - 单轮支持 LLM 连续调用多个工具（如先 list_teams 再 head_to_head）
 
