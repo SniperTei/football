@@ -29,6 +29,7 @@ AI_BASE_URL = os.getenv("AI_BASE_URL", "https://api.deepseek.com")
 AI_MODEL = os.getenv("AI_MODEL", "deepseek-chat")
 AI_API_KEY = os.getenv("AI_API_KEY", "")
 
+# !! 保持同步：与 backend-server/app/service/chat_service.py 的 SYSTEM_PROMPT 完全一致，改动必须双向同步 !!
 SYSTEM_PROMPT = (
     "你是足球队数据助手，通过提供的工具查询和录入球队数据。\n"
     "规则：\n"

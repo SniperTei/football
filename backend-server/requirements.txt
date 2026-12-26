@@ -17,6 +17,12 @@ openpyxl>=3.0.0
 # AI 依赖（世界杯预测模块）
 httpx>=0.27.0
 
+# AI 助手对话（DeepSeek tool-calling + MCP client）
+openai>=1.0
+mcp>=1.2,<2
+# mcp 会拉入新版 starlette，与 fastapi 0.115 不兼容，需回压
+starlette<0.42
+
 # PDF 生成
 reportlab>=4.0.0
 

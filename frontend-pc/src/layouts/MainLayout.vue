@@ -25,6 +25,7 @@
           <el-menu-item :index="matchesMenuIndex" @click="handleMatchesClick">比赛</el-menu-item>
           <el-menu-item index="/stats" @click="$router.push('/stats')">数据统计</el-menu-item>
           <el-menu-item index="/worldcup" @click="$router.push('/worldcup')">世界杯</el-menu-item>
+          <el-menu-item index="/chat" @click="$router.push('/chat')">AI 助手</el-menu-item>
           <!-- 历史战绩已隐藏，保留在球队详情页面 -->
         </el-menu>
 
@@ -40,6 +41,7 @@
             <el-menu-item :index="matchesMenuIndex">比赛</el-menu-item>
             <el-menu-item index="/stats">数据统计</el-menu-item>
             <el-menu-item index="/worldcup">世界杯</el-menu-item>
+            <el-menu-item index="/chat">AI 助手</el-menu-item>
           </el-menu>
         </el-drawer>
         <div class="user-section">

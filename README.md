@@ -1,7 +1,7 @@
 # 足球球队数据管理平台
 
 > **定位（2026-11 起）**：作者单人使用的球队数据工具。数据库为 SQLite 单文件，dev 环境前后端由同一 uvicorn 进程托管；生产部署在新云服务器（Docker + SQLite，见 [docs/部署_云服务器.md](docs/部署_云服务器.md)）。
-> AI 对话模块已启用：Hermes / CLI agent 通过 football-mcp 自然语言查库与录入比赛（[docs/本地启动与Hermes接入.md](docs/本地启动与Hermes接入.md)），录入走 preview→人工确认→落库 两步制；比赛报名（预告/代报/爽约统计）见 [docs/比赛报名功能设计.md](docs/比赛报名功能设计.md)。
+> AI 对话模块已启用：网页版「AI 助手」对话页（`/chat`，SSE）与 Hermes / CLI agent 均通过 football-mcp 自然语言查库与录入比赛（[docs/本地启动与Hermes接入.md](docs/本地启动与Hermes接入.md)），录入走 preview→人工确认→落库 两步制；比赛报名（预告/代报/爽约统计）见 [docs/比赛报名功能设计.md](docs/比赛报名功能设计.md)。
 
 一个完整的足球球队数据管理系统，采用前后端分离架构，支持球队、球员、比赛信息的管理和多维度数据统计分析。
 
@@ -39,6 +39,7 @@
   - 🎯 助攻榜：按助攻数排名（支持多种筛选条件）
   - 🏆 积分榜：球队积分排名（胜平负统计）
   - 📊 历史战绩：查询两队之间的对战记录和胜率分析
+- **AI 助手对话页**（2026-12 新增）：网页端 `/chat` 与 AI 自然语言对话（查询/录入比赛/报名，SSE 流式，移动端友好）
 
 ### 权限体系
 
@@ -460,6 +461,17 @@ Vue 组件更新视图
 | POST / DELETE | `/notices/{id}/signups/{player_id}` | 补报 / 取消报名 | 本队 owner |
 | POST | `/notices/{id}/close` | 关闭预告 | 本队 owner |
 | POST | `/notices/{id}/link` | 预告关联已录入比赛（幂等） | 本队 owner |
+
+#### AI 助手对话接口 `/api/chat`（2026-12 新增）
+
+后端内置 DeepSeek tool-calling 循环（由 agent/chat.py 移植，工具经 football-mcp 调用），前端通过 SSE 对话，页面为「AI 助手」（需登录，权限随 team_role 自动生效）。
+
+| 方法 | 路径 | 说明 | 权限 |
+|------|------|------|------|
+| POST | `/chat` | 对话（SSE：`tool_call` / `answer` / `error` 事件） | 需登录 |
+| POST | `/chat/reset` | 清空当前用户对话历史（内存历史，重启即清） | 需登录 |
+
+说明：录入比赛仍是 preview→人工确认 两步制；`.env` 需配 `AI_API_KEY`（DeepSeek），并保证 `FOOTBALL_MCP_URL`（默认 `http://127.0.0.1:8022/mcp`）指向的 MCP 服务可达（首版仅本地 dev 形态提供）。
 
 #### 统计接口 `/api/stats`
 

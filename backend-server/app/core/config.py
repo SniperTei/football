@@ -39,6 +39,10 @@ class Settings(BaseSettings):
     AI_BASE_URL: str = Field(default="https://open.bigmodel.cn/api/paas/v4", description="AI API base URL")
     AI_MODEL: str = Field(default="glm-4", description="AI model name")
 
+    # AI 助手对话（chat_service 经 MCP 调工具）
+    FOOTBALL_MCP_URL: str = Field(default="http://127.0.0.1:8022/mcp", description="football-mcp server 地址")
+    CHAT_HISTORY_LIMIT: int = Field(default=40, description="对话历史保留条数（含 system）")
+
     # 单机部署配置
     FRONTEND_DIST: str = Field(
         default="../frontend-pc/dist",

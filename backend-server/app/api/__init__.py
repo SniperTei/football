@@ -1,5 +1,5 @@
 from fastapi import APIRouter
-from app.api.routes import auth, teams, players, matches, match_players, match_notices, stats, wc, system, users
+from app.api.routes import auth, teams, players, matches, match_players, match_notices, stats, wc, system, users, chat
 
 api_router = APIRouter()
 
@@ -29,6 +29,9 @@ api_router.include_router(stats.router, prefix="/stats", tags=["统计"])
 
 # 世界杯预测路由（独立模块）
 api_router.include_router(wc.router, prefix="/wc", tags=["世界杯预测"])
+
+# AI 助手对话路由（SSE，需要登录）
+api_router.include_router(chat.router, prefix="/chat", tags=["AI 助手"])
 
 # 系统维护路由（备份等，X-Local-Token 鉴权）
 api_router.include_router(system.router, prefix="/system", tags=["系统维护"])

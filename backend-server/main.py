@@ -10,7 +10,8 @@ from app.api import api_router
 from app.core.config import settings
 from app.core.exceptions import (
     business_exception_handler,
-    general_exception_handler
+    general_exception_handler,
+    validation_exception_handler
 )
 from app.service.exceptions import BusinessException
 from app.core.db_init import init_database
@@ -60,7 +61,7 @@ app.add_middleware(
 
 # 注册异常处理器
 app.add_exception_handler(BusinessException, business_exception_handler)
-app.add_exception_handler(RequestValidationError, business_exception_handler)
+app.add_exception_handler(RequestValidationError, validation_exception_handler)
 app.add_exception_handler(Exception, general_exception_handler)
 
 # 注册路由

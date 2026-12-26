@@ -74,6 +74,12 @@ const routes: RouteRecordRaw[] = [
         name: 'WorldCup',
         component: () => import('@/views/WorldCup.vue')
       },
+      {
+        path: 'chat',
+        name: 'Chat',
+        component: () => import('@/views/Chat.vue'),
+        meta: { requiresAuth: true }
+      },
       // 管理页面（需要登录）
       {
         path: 'admin/teams',
