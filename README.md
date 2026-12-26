@@ -470,7 +470,7 @@ Vue 组件更新视图
 | GET | `/stats/attendance` | 出勤榜 | 公开 |
 | GET | `/stats/team/{id}/stats` | 球队详细统计 | 公开 |
 | GET | `/stats/team/{id}/head-to-head/{opponent_id}` | 两队历史战绩对比 | 公开 |
-| GET | `/stats/team/{id}/monthly-report` | 球队月报（中文 PDF） | 公开 |
+| GET | `/stats/team/{id}/monthly-report` | 球队月报（中文 PDF，需 year/month 参数） | 公开 |
 
 ### 请求示例
 
