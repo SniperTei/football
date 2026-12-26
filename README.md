@@ -432,7 +432,7 @@ Vue 组件更新视图
 
 | 方法 | 路径 | 说明 | 权限 |
 |------|------|------|------|
-| GET | `/matches/` | 获取比赛列表 | 公开 |
+| GET | `/matches/all` | 获取比赛列表 | 公开 |
 | GET | `/matches/{id}` | 获取比赛详情 | 公开 |
 | POST | `/matches/` | 创建比赛（主队自动为自己的球队） | 本队 owner |
 | PUT | `/matches/{id}` | 更新比赛 | 本队 owner |
@@ -465,11 +465,12 @@ Vue 组件更新视图
 
 | 方法 | 路径 | 说明 | 权限 |
 |------|------|------|------|
-| GET | `/stats/top_scorers` | 射手榜 | 公开 |
-| GET | `/stats/top_assists` | 助攻榜 | 公开 |
-| GET | `/stats/standings` | 积分榜 | 公开 |
-| GET | `/stats/head_to_head` | 历史战绩对比 | 公开 |
-| GET | `/stats/team_stats/{id}` | 球队详细统计 | 公开 |
+| GET | `/stats/goals` | 射手榜（支持 team_id/year 筛选） | 公开 |
+| GET | `/stats/assists` | 助攻榜 | 公开 |
+| GET | `/stats/attendance` | 出勤榜 | 公开 |
+| GET | `/stats/team/{id}/stats` | 球队详细统计 | 公开 |
+| GET | `/stats/team/{id}/head-to-head/{opponent_id}` | 两队历史战绩对比 | 公开 |
+| GET | `/stats/team/{id}/monthly-report` | 球队月报（中文 PDF） | 公开 |
 
 ### 请求示例
 

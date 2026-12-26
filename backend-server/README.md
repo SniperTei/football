@@ -227,11 +227,12 @@ uvicorn main:app --port 8000
 
 ### 统计 `/api/stats`
 - `GET /api/stats/teams/{id}` - 球队统计
-- `GET /api/stats/top-scorers` - 射手榜（支持 team_id 和 limit 参数）
-- `GET /api/stats/top-assists` - 助攻榜（支持 team_id 和 limit 参数）
-- `GET /api/stats/top-attendance` - 出勤榜（支持 team_id 和 limit 参数）
-- `GET /api/stats/head-to-head/{team1_id}/{team2_id}` - 两队历史战绩
-- `GET /api/stats/league-table` - 积分榜
+- `GET /api/stats/goals` - 射手榜（支持 team_id 和 limit 参数）
+- `GET /api/stats/assists` - 助攻榜（支持 team_id 和 limit 参数）
+- `GET /api/stats/attendance` - 出勤榜（支持 team_id 和 limit 参数）
+- `GET /api/stats/team/{team_id}/stats` - 球队详细统计
+- `GET /api/stats/team/{team_id}/head-to-head/{opponent_id}` - 两队历史战绩
+- `GET /api/stats/team/{team_id}/monthly-report` - 球队月报（中文 PDF）
 
 ## 权限说明
 
