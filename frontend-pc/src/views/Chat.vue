@@ -24,7 +24,12 @@
         <div v-if="msg.type === 'tool'" class="bubble tool-bubble">
           ⚙ 调用工具 {{ msg.content }}
         </div>
-        <div v-else class="bubble" :class="msg.type === 'user' ? 'user-bubble' : 'assistant-bubble'">
+        <div
+          v-else-if="msg.type === 'assistant'"
+          class="bubble assistant-bubble md-content"
+          v-html="renderMarkdown(msg.content)"
+        />
+        <div v-else class="bubble user-bubble">
           {{ msg.content }}
         </div>
       </div>
@@ -53,7 +58,13 @@
 <script setup lang="ts">
 import { nextTick, onMounted, ref } from 'vue'
 import { ElMessage } from 'element-plus'
+import { marked } from 'marked'
+import DOMPurify from 'dompurify'
 import { streamChat, resetChat } from '@/api/chat'
+
+// 回答是模型生成的 markdown，先 sanitize 再渲染（防 XSS）
+const renderMarkdown = (content: string): string =>
+  DOMPurify.sanitize(marked.parse(content, { async: false }) as string)
 
 interface ChatMessage {
   type: 'user' | 'assistant' | 'tool'
@@ -199,13 +210,82 @@ const handleReset = async () => {
 .bubble.assistant-bubble {
   background: #f4f4f5;
   color: #303133;
-  white-space: pre-wrap;
 }
 
 .bubble.user-bubble {
   background: #409eff;
   color: #fff;
   white-space: pre-wrap;
+}
+
+/* markdown 渲染内容（v-html 不带 scoped 属性，需 :deep） */
+.md-content :deep(p) {
+  margin: 0 0 6px;
+}
+
+.md-content :deep(p:last-child) {
+  margin-bottom: 0;
+}
+
+.md-content :deep(ul),
+.md-content :deep(ol) {
+  margin: 4px 0;
+  padding-left: 20px;
+}
+
+.md-content :deep(li) {
+  margin: 2px 0;
+}
+
+.md-content :deep(h1),
+.md-content :deep(h2),
+.md-content :deep(h3),
+.md-content :deep(h4) {
+  font-size: 14px;
+  font-weight: bold;
+  margin: 8px 0 4px;
+}
+
+.md-content :deep(code) {
+  background: rgba(0, 0, 0, 0.06);
+  padding: 1px 4px;
+  border-radius: 3px;
+  font-size: 13px;
+}
+
+.md-content :deep(pre) {
+  background: rgba(0, 0, 0, 0.06);
+  padding: 8px;
+  border-radius: 4px;
+  overflow-x: auto;
+}
+
+.md-content :deep(pre code) {
+  background: transparent;
+  padding: 0;
+}
+
+.md-content :deep(table) {
+  border-collapse: collapse;
+  margin: 6px 0;
+  font-size: 13px;
+}
+
+.md-content :deep(th),
+.md-content :deep(td) {
+  border: 1px solid #dcdfe6;
+  padding: 4px 8px;
+}
+
+.md-content :deep(blockquote) {
+  margin: 4px 0;
+  padding: 2px 10px;
+  border-left: 3px solid #c0c4cc;
+  color: #606266;
+}
+
+.md-content :deep(a) {
+  color: #409eff;
 }
 
 .bubble.thinking {
