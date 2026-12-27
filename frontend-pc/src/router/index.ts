@@ -112,6 +112,10 @@ const router = createRouter({
 router.beforeEach((to, from, next) => {
   const authStore = useAuthStore()
 
+  // 登录弹窗挂在 MainLayout 里：冷启动直达受保护页时布局未挂载、弹窗无从显示，
+  // next(false) 会白屏，此时需先回退到 dashboard（布局+弹窗所在）再弹登录
+  const coldEntry = from.matched.length === 0
+
   // 检查是否是管理员路径
   const isAdminPath = to.path.startsWith('/admin/')
 
@@ -121,7 +125,7 @@ router.beforeEach((to, from, next) => {
       // 未登录：显示登录弹窗
       authStore.showLoginDialog()
       sessionStorage.setItem('redirectPath', to.fullPath)
-      next(false)
+      next(coldEntry ? '/dashboard' : false)
     } else {
       // 已登录但不是管理员：检查是否是球队拥有者访问 /admin/matches
       const hasTeam = authStore.user?.my_team_id != null
@@ -145,8 +149,8 @@ router.beforeEach((to, from, next) => {
     authStore.showLoginDialog()
     // 保存目标路由，登录后可以跳转回去
     sessionStorage.setItem('redirectPath', to.fullPath)
-    // 取消当前导航，停留在当前页面
-    next(false)
+    // 冷启动直达时布局未挂载，回 dashboard 弹登录；应用内导航则停在当前页
+    next(coldEntry ? '/dashboard' : false)
   } else {
     next()
   }
